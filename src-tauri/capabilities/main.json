@@ -1,0 +1,10 @@
+{
+  "identifier": "hall-controls",
+  "description": "Open the local elemental window from the hall",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-open-companion"
+  ]
+}

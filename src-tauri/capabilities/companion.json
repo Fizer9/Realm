@@ -1,0 +1,13 @@
+{
+  "identifier": "companion-controls",
+  "description": "Move, resize or close the elemental and focus the hall",
+  "windows": [
+    "companion"
+  ],
+  "permissions": [
+    "allow-activate-hall",
+    "core:window:allow-start-dragging",
+    "core:window:allow-set-size",
+    "core:window:allow-close"
+  ]
+}
