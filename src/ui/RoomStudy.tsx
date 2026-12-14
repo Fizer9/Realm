@@ -15,7 +15,7 @@ export function RoomStudy({ room, value, update }: { room: Exclude<Room, 'librar
     <p>{stars[star].detail}</p></div>
   const forge = room === 'forge'
   return <div className="study"><span className="study-mark" aria-hidden="true">{forge ? '✦' : '♜'}</span>
-    <label htmlFor="draft">{forge ? 'Какой результат хочешь создать?' : 'Что теперь получается делать самостоятельно?'}</label>
-    <textarea id="draft" value={value} onChange={e => update(e.target.value)} placeholder={forge ? 'Например, проверить одну интеграцию Moodle…' : 'Опиши навык и пример его применения…'}/>
+    <label htmlFor={room+'-draft'}>{forge ? 'Какой результат хочешь создать?' : 'Что теперь получается делать самостоятельно?'}</label>
+    <textarea id={room+'-draft'} value={value} onChange={e => update(e.target.value)} placeholder={forge ? 'Например, проверить одну интеграцию Moodle…' : 'Опиши навык и пример его применения…'}/>
     <small className="session-note">Демонстрационный черновик на время сеанса.</small></div>
 }

@@ -7,7 +7,7 @@ export const rooms = {
 } as const
 export type Destination = keyof typeof rooms
 export type Room = Exclude<Destination, 'companion'>
-export type PanelSize = 'compact' | 'normal' | 'full'
+export type Space = Destination | 'hall'
 export const destinations = Object.keys(rooms) as Destination[]
 export function isDestination(value: string | undefined): value is Destination {
   return !!value && Object.hasOwn(rooms, value)

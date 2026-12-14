@@ -5,6 +5,10 @@
     "main"
   ],
   "permissions": [
-    "allow-open-companion"
+    "allow-open-companion",
+    "allow-library",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-destroy"
   ]
 }

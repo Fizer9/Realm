@@ -1,6 +1,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use tauri::{Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+mod crypto;
+mod furniture;
+mod github;
+mod library;
+mod storage;
+#[cfg(test)]
+mod storage_tests;
+mod sync;
 
 #[tauri::command]
 async fn open_companion(window: WebviewWindow) -> Result<(), String> {
@@ -42,12 +50,17 @@ fn activate_hall(window: WebviewWindow) -> Result<(), String> {
     main.unminimize()
         .and_then(|_| main.show())
         .and_then(|_| main.set_focus())
+        .and_then(|_| main.emit("realm-open-hall", ()))
         .map_err(|e| e.to_string())
 }
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![open_companion, activate_hall])
+        .invoke_handler(tauri::generate_handler![
+            open_companion,
+            activate_hall,
+            library::library
+        ])
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
                 window.app_handle().exit(0);

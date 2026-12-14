@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixture'
 
 test('четыре помещения, фокус, размеры и черновики', async ({ page }) => {
   await page.goto('/')
@@ -6,16 +6,24 @@ test('четыре помещения, фокус, размеры и черно�
   for (const [key, name] of Object.entries({ library: 'Великая библиотека', observatory: 'Астральная обсерватория', forge: 'Кузница созидания', mastery: 'Чертог мастерства' })) {
     const trigger = stage.locator('[data-destination="' + key + '"]')
     await trigger.click()
-    const dialog = page.getByRole('dialog', { name })
+    const dialog = page.getByRole('region', { name, exact:true })
     await expect(dialog).toBeVisible()
     if (key === 'forge') await dialog.getByRole('textbox').fill('Проверить интеграцию')
     if (key === 'observatory') {
       await dialog.getByRole('button', { name: 'Практика' }).click()
       await expect(dialog.getByText('Результат, который можно воспроизвести.')).toBeVisible()
     }
-    for (const size of ['compact','full','normal']) {
-      await dialog.getByLabel('Размер окна').selectOption(size)
-      await expect(dialog).toHaveClass(new RegExp(size))
+    for (const width of [760,1280]) {
+      await page.setViewportSize({width,height:730})
+      expect((await dialog.boundingBox())!.width).toBe(width)
+    }
+    await expect(stage).toBeHidden()
+    await expect(page.locator('dialog[open]')).toHaveCount(0)
+    // The library keeps Escape for its own objects: the Hall takes a second press (docs/library-ux-plan.md, 1.2).
+    if (key === 'library') {
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeVisible()
+      await expect(page.getByRole('status').filter({ hasText: 'Ещё раз Esc' })).toBeVisible()
     }
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
@@ -28,6 +36,12 @@ test('четыре помещения, фокус, размеры и черно�
 test('редактирование кириллицы, оформление и история', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('navigation').getByText('Библиотека').click()
+  await page.getByRole('button',{name:'Создать шкаф',exact:true}).click()
+  await page.getByLabel('Название',{exact:true}).fill('Познание')
+  await page.getByRole('button',{name:'Создать',exact:true}).click()
+  await page.getByRole('button',{name:'＋ Запись'}).click()
+  await page.getByLabel('Название',{exact:true}).fill('Практика')
+  await page.getByRole('button',{name:'Создать',exact:true}).click()
   const editor = page.getByRole('textbox', { name: 'Страница гримуара' })
   await editor.fill('Звёздная запись')
   await editor.press('Control+a')
@@ -50,7 +64,7 @@ test('редактирование кириллицы, оформление и �
   await expect(editor.locator('ul li')).toHaveCount(1)
   await page.getByRole('button', { name: 'Нумерованный список' }).click()
   await expect(editor.locator('ol li')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Вернуться в зал' }).click()
+  await page.getByRole('button',{name:'Обитель',exact:true}).click()
   await page.getByRole('navigation').getByText('Библиотека').click()
   await expect(editor).toContainText('Звёздная запись')
 })
@@ -70,7 +84,9 @@ test('работа без WebGL и доступ к спутнику из бра�
   for (const n of ['0','50','100']) await page.getByLabel('Интенсивность эффектов').selectOption(n)
   await page.setViewportSize({ width: 760, height: 560 })
   await page.getByRole('navigation').getByText('Спутник').click()
+  await page.getByRole('button',{name:'Открыть поверх окон'}).click()
   await expect(page.getByRole('status').filter({ hasText: 'Windows-приложении' })).toBeVisible()
+  await page.getByRole('button',{name:'Обитель',exact:true}).click()
   await page.getByRole('button', { name: 'Диагностика' }).click()
   await expect(page.locator('.diagnostics')).toHaveCount(0)
 })

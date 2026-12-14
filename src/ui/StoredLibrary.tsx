@@ -1,0 +1,193 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { JSONContent } from '@tiptap/react'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import './living-library.css'
+import {CollectionRoom} from './CollectionRoom'
+import {LibraryDialog} from './LibraryDialog'
+import {Binding} from './Binding'
+import {defaults} from '../storage/collection'
+import { Grimoire } from './Grimoire'
+import { AstralLink } from './AstralLink'
+import { escapeLayers,useEscape } from '../navigation/useSpaces'
+import { checkedMarkdown, editable, parse } from '../storage/markdown'
+import { desktop,library, problem, type LinkStatus,type Catalog, type Entry, type Meta } from '../storage/client'
+
+type Pending={title:string;body:string}
+type Tone=''|'saved'|'saving'|'unsaved'
+function contents(pages:Meta[]){
+  const children=new Map<string,Meta[]>(),seen=new Set<string>(),rows:{page:Meta;depth:number}[]=[]
+  const sorted=[...pages].sort((a,b)=>(a.createdAt??'').localeCompare(b.createdAt??'')||a.id.localeCompare(b.id))
+  for(const page of sorted){
+    const parent=page.parentId??''
+    const group=children.get(parent)
+    if(group)group.push(page);else children.set(parent,[page])
+  }
+  function add(page:Meta,depth:number){
+    if(seen.has(page.id))return
+    seen.add(page.id);rows.push({page,depth})
+    for(const child of children.get(page.id)??[])add(child,depth+1)
+  }
+  for(const page of children.get('')??[])add(page,0)
+  for(const page of pages)add(page,0)
+  return rows
+}
+export function StoredLibrary({active}:{active:boolean}) {
+  const [catalog,setCatalog]=useState<Catalog|null>(null),[book,setBook]=useState('')
+  const [entry,setEntry]=useState<Entry|null>(null),[title,setTitle]=useState(''),[source,setSource]=useState('')
+  const [raw,setRaw]=useState(false),[epoch,setEpoch]=useState(0),[note,setNote]=useState<{text:string;tone:Tone}>({text:'',tone:''}),[error,setError]=useState('')
+  const [name,setName]=useState(''),[action,setAction]=useState(''),[busy,setBusy]=useState(false),[link,setLink]=useState(false)
+  const [history,setHistory]=useState<Entry[]|null>(null),[past,setPast]=useState<Entry|null>(null)
+  const [section,setSection]=useState('')
+  const [toc,setToc]=useState(true),[trash,setTrash]=useState(false),[tools,setTools]=useState(false)
+  const [linkLabel,setLinkLabel]=useState(desktop()?'Локально':'Предпросмотр')
+  const current=useRef<Entry|null>(null),pending=useRef<Pending|null>(null),saving=useRef<Promise<void>|null>(null)
+  const failure=useRef(''),timer=useRef<number|undefined>(undefined),lastBody=useRef(''),lastTitle=useRef('')
+  const alive=useRef(true),sheet=useRef<HTMLDivElement>(null)
+  // Another page or entry starts from the top; switching spaces keeps the position.
+  useLayoutEffect(()=>{sheet.current?.scrollTo({top:0})},[entry?.meta.id,book])
+  const flush=useCallback(async()=>{
+    clearTimeout(timer.current)
+    if(saving.current)await saving.current
+    if(failure.current)throw Error(failure.current)
+    if(!pending.current || !current.current)return
+    const job=(async()=>{
+      while(pending.current && current.current){
+        const draft=pending.current;const old=current.current
+        const saved=await library<Entry>('save',{id:old.meta.id,etag:old.etag,...draft})
+        current.current=saved
+        if(pending.current===draft)pending.current=null
+        if(alive.current){
+          setCatalog(c=>c?{...c,pages:c.pages.map(p=>p.id===saved.meta.id?{...saved.meta,words:saved.words}:p)}:c)
+          setLinkLabel(value=>value==='Синхронизировано'?'Есть изменения':value)
+          setNote({text:'Сохранено · версия '+saved.meta.revision,tone:'saved'});setError('')
+        }
+      }
+    })()
+    saving.current=job
+    try{await job}finally{if(saving.current===job)saving.current=null}
+  },[])
+  const leave=useCallback(async()=>{
+    try{await flush();return true}catch(e){setError(problem(e));setNote({text:'Есть несохранённые изменения',tone:'unsaved'});return false}
+  },[flush])
+  useEffect(()=>{
+    alive.current=true
+    const cleanup=()=>{alive.current=false;clearTimeout(timer.current)}
+    if(!desktop())return cleanup
+    const handle=getCurrentWindow()
+    const unlisten=handle.onCloseRequested(async e=>{if(!pending.current && !saving.current && !failure.current)return;e.preventDefault();if(await leave())await handle.destroy()})
+    void unlisten.catch(e=>setError(problem(e)))
+    return ()=>{cleanup();void unlisten.then(fn=>fn()).catch(()=>{})}
+  },[leave])
+  useEffect(()=>{
+    if(!active){void leave();return}
+    const shortcut=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.code==='KeyS'){e.preventDefault();void leave()}}
+    window.addEventListener('keydown',shortcut)
+    return ()=>window.removeEventListener('keydown',shortcut)
+  },[active,leave])
+  function display(e:Entry|null){
+    clearTimeout(timer.current);current.current=e;pending.current=null;failure.current=''
+    lastBody.current=e?.body ?? '';lastTitle.current=e?.meta.title ?? ''
+    setEntry(e);setTitle(lastTitle.current);setSource(lastBody.current);setRaw(!editable(lastBody.current))
+    setEpoch(n=>n+1);setHistory(null);setPast(null);setNote(e?{text:'Сохранено · версия '+e.meta.revision,tone:'saved'}:{text:'',tone:''})
+  }
+  async function refresh(){
+    const c=await library<Catalog>('list');setCatalog(c);return c
+  }
+  async function refreshAfterChange(){
+    const c=await refresh()
+    setLinkLabel(value=>value==='Синхронизировано'?'Есть изменения':value)
+    return c
+  }
+  async function reload(preferredBook?:string,pageId?:string) {
+    const c=await refresh()
+    const selected=c.books.find(b=>b.id===preferredBook)?.id ?? ''
+    setTools(false)
+    const pages=c.pages.filter(p=>p.grimoireId===selected)
+    const id=pages.find(p=>p.id===pageId)?.id ?? contents(pages)[0]?.page.id
+    display(id?await library<Entry>('open',{id}):null);setBook(selected)
+  }
+  async function status(){
+    if(desktop()){const s=await library<LinkStatus>('status');setLinkLabel(s.conflicts.length?'Конфликт':s.bound?(s.pending?'Есть изменения':'Синхронизировано'):'Локально')}
+  }
+  useEffect(()=>{void reload().then(status).catch(e=>setError(problem(e)))},[])
+  async function work(f:()=>Promise<void>){
+    setBusy(true);setError('')
+    try{await flush();await f()}catch(e){setError(problem(e))}finally{setBusy(false)}
+  }
+  function queue(){
+    pending.current={title:lastTitle.current,body:lastBody.current};setNote({text:'Сохранение…',tone:'saving'});clearTimeout(timer.current)
+    timer.current=window.setTimeout(()=>void leave(),500)
+  }
+  function edited(doc:JSONContent){
+    try{lastBody.current=checkedMarkdown(doc);failure.current='';queue()}
+    catch(e){failure.current=problem(e);clearTimeout(timer.current);setError(failure.current);setNote({text:'Черновик открыт. Отмените неподдерживаемое изменение или скопируйте текст.',tone:'unsaved'})}
+  }
+  async function restore(v:Entry){
+    if(!current.current || v.meta.id!==current.current.meta.id)throw Error('Выберите исходную страницу')
+    const saved=await library<Entry>('save',{id:v.meta.id,etag:current.current.etag,title:v.meta.title,body:v.body})
+    await reload(book,saved.meta.id)
+  }
+  const changed=async()=>{await reload(book,current.current?.meta.id);await status()}
+  const selected=catalog?.books.find(i=>i.id===book)
+  const pages=catalog?.pages.filter(p=>p.grimoireId===book)??[]
+  const thematic=selected?.place.appearance?.form==='grimoire'
+  const orderedPages=thematic?contents(pages):[...pages].sort((a,b)=>(a.createdAt??'').localeCompare(b.createdAt??'')||a.id.localeCompare(b.id)).map(page=>({page,depth:0}))
+  function newPage(){setName('');setSection('');setAction('newPage')}
+  function service(task:()=>Promise<void>){setTools(false);void work(task)}
+  function back(){void work(async()=>{const previous=book;await reload();if(desktop())await status();requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('[data-id="'+previous+'"]')?.focus({preventScroll:true}))})}
+  function closeLink(){void work(async()=>{setLink(false);await status()})}
+  // Escape repeats the «←» buttons: one level up, saving the page first.
+  useEscape('library',()=>{
+    if(link){closeLink();return true}
+    if(!selected)return
+    if(!busy)back()
+    return true
+  },escapeLayers.view)
+  return <section className="stored-library" aria-busy={busy}>
+    {error&&<div role="alert"><p>{error}</p><button onClick={()=>void work(changed)}>Повторить</button>
+    {current.current&&<button onClick={()=>void navigator.clipboard.writeText(lastBody.current).catch(e=>setError(problem(e)))}>Скопировать Markdown</button>}
+    {pending.current&&!failure.current&&<button onClick={async()=>{const draft=pending.current;if(!draft)return
+      try{const copy=await library<Meta>('newPage',{book,title:(draft.title||'Черновик')+' (копия)'})
+        const e=await library<Entry>('open',{id:copy.id});await library('save',{id:copy.id,etag:e.etag,title:copy.title,body:draft.body})
+        await reload(book,copy.id);setError('')}catch(e){setError(problem(e))}
+    }}>Сохранить черновик отдельной страницей</button>}</div>}
+    {catalog&&<div className="room-view" hidden={!!book||link}><CollectionRoom data={catalog} refresh={refreshAfterChange} open={reload} busy={busy} active={active&&!book&&!link} onLink={()=>void work(async()=>setLink(true))} linkLabel={linkLabel} onTrash={()=>setTrash(true)}/></div>}
+    {link?<div className="connection-view"><button onClick={closeLink}>← Вернуться в библиотеку</button>
+      {desktop()?<AstralLink page={entry?.meta.id} changed={changed} restore={restore}/>:<p>В браузере коллекция хранится до перезагрузки вкладки. Файловое хранилище и синхронизация доступны в Windows-приложении.</p>}</div>:
+    selected&&<div className="reader" data-form={selected.place.appearance?.form}><header className="reader-nav">
+      <button title="Вернуться к шкафу" aria-label={selected.place.appearance?.form==='volume'?'Вернуться к собранию':'Вернуться к шкафу'} disabled={busy} onClick={back}>←</button>
+      <h3>{selected.title}</h3><small role="status" data-tone={note.tone||undefined}>{note.tone&&<i className="status-dot" aria-hidden="true"/>}{note.tone==='saved'&&<span aria-hidden="true">✓ </span>}{note.text}</small>
+      <button aria-label="Содержание" aria-pressed={toc} onClick={()=>setToc(!toc)}>☰</button>
+      <button aria-label="Действия страницы" onClick={()=>setTools(true)}>⋯</button></header>
+      <div className="reader-columns">
+      {toc&&(selected.place.appearance?.form!=='scroll'||pages.length>1)&&<aside className="book-toc">
+        <Binding a={selected.place.appearance??defaults} title={selected.title} cover/><h4>Содержание</h4>
+        {orderedPages.map(({page:p,depth})=><button key={p.id} style={{paddingInlineStart:8+Math.min(depth,5)*11}} aria-current={p.id===entry?.meta.id?'page':undefined} disabled={busy} onClick={()=>void work(()=>reload(book,p.id))}>{p.title}</button>)}
+        <button onClick={newPage}>{thematic?'＋ Новая запись':'＋ Новая страница'}</button>
+        {thematic&&entry&&<><h4>Связанные записи</h4>{entry.meta.links?.map(id=>{const target=pages.find(p=>p.id===id);return target&&<button key={id} onClick={()=>void work(()=>reload(book,id))}>{target.title}</button>})}
+        <button disabled={pages.length<2} onClick={()=>setAction('links')}>Настроить связи</button></>}</aside>}
+      <div className="manuscript" ref={sheet}><fieldset disabled={busy}>
+        {entry?<><input className="page-title" aria-label="Название страницы" value={title} onChange={e=>{setTitle(e.target.value);lastTitle.current=e.target.value;queue()}}/>
+        {raw?<textarea aria-label="Исходный Markdown" value={source} onChange={e=>{setSource(e.target.value);lastBody.current=e.target.value;failure.current='';queue()}}/>:
+        <Grimoire key={epoch} stored draft={parse(entry.body)} save={edited}/>}</>:<button onClick={newPage}>Создать первую страницу</button>}
+      </fieldset></div></div></div>}
+    {!catalog&&!error&&<p>Открывается библиотека…</p>}
+    {tools&&<LibraryDialog title="Действия страницы" onClose={()=>setTools(false)}><div className="object-menu">
+      <button onClick={()=>{setTools(false);newPage()}}>Новая страница</button>
+      {entry&&<><button onClick={()=>service(async()=>{await flush();setNote({text:'Сохранено',tone:'saved'})})}>Сохранить</button>
+      <button onClick={()=>service(async()=>{setHistory(await library<Entry[]>('history',{id:entry.meta.id}));setPast(null)})}>История версий</button>
+      <button onClick={()=>service(async()=>{if(raw&&!editable(lastBody.current))throw Error('Этот Markdown доступен в исходном виде');setSource(lastBody.current);setEntry(current.current);setRaw(!raw);setEpoch(n=>n+1)})}>{raw?'Визуальный редактор':'Исходный Markdown'}</button>
+      <button onClick={()=>service(async()=>{await library('delete',{id:entry.meta.id,etag:current.current!.etag});await reload(book)})}>В корзину</button></>}
+      <button onClick={()=>{setTools(false);setTrash(true)}}>Корзина</button>
+      <button onClick={()=>service(async()=>setLink(true))}>Астральная связь</button></div></LibraryDialog>}
+    {action==='links'&&entry&&<LibraryDialog title="Связанные записи" onClose={()=>setAction('')}><div className="object-menu">{pages.filter(p=>p.id!==entry.meta.id).map(p=><button key={p.id} disabled={busy} aria-pressed={entry.meta.links?.includes(p.id)??false} onClick={()=>void work(async()=>{
+      const live=current.current!;await library('toggleLink',{id:live.meta.id,etag:live.etag,target:p.id});await reload(book,live.meta.id)
+    })}>{entry.meta.links?.includes(p.id)?'✓ ': '＋ '}{p.title}</button>)}</div></LibraryDialog>}
+    {action==='newPage'&&<LibraryDialog title="Новая страница" onClose={()=>setAction('')}><form onSubmit={e=>{e.preventDefault();void work(async()=>{const p=await library<Meta>('newPage',{book,title:name,parent:section||undefined});await reload(book,p.id);setAction('')})}}>
+      <label>Название<input autoFocus required value={name} onChange={e=>setName(e.target.value)}/></label>{thematic&&pages.length>0&&<label>Раздел<select aria-label="Раздел" value={section} onChange={e=>setSection(e.target.value)}><option value="">В начале содержания</option>{pages.map(p=><option value={p.id} key={p.id}>{p.title}</option>)}</select></label>}<button disabled={busy}>Создать</button></form></LibraryDialog>}
+    {history&&<LibraryDialog title="История версий" onClose={()=>{setHistory(null);setPast(null)}}>{history.length?history.map(h=><button key={h.etag} onClick={()=>setPast(h)}>Версия {h.meta.revision} · {new Date(h.meta.updatedAt).toLocaleString()}</button>):<p>Предыдущих версий пока нет.</p>}
+      {past&&<><pre>{past.body}</pre><button onClick={()=>void work(()=>restore(past))}>Восстановить как новую версию</button></>}</LibraryDialog>}
+    {trash&&<LibraryDialog title="Корзина" onClose={()=>setTrash(false)}>{catalog?.trash.length?catalog.trash.map(p=><button key={p.id} onClick={()=>void work(async()=>{await library('undelete',{id:p.id});await reload(p.grimoireId,p.id);setTrash(false)})}>Восстановить «{p.title}»</button>):<p>Корзина пуста.</p>}</LibraryDialog>}
+    </section>
+}
+
