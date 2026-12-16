@@ -1,13 +1,47 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react'
+import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
 import {defaults,elements,forms,heightNames,materials,sizes,ordered,shelfLabel,styles,type Item,type Kind,type Place,type Appearance} from '../storage/collection'
 import type {Catalog} from '../storage/client'
 import {Binding} from './Binding'
 
-export function LibraryDialog({title,onClose,children}:{title:string;onClose:()=>void;children:ReactNode}){
+export type DialogAnchor={trigger:HTMLElement;point?:{x:number;y:number}}
+export function LibraryDialog({title,onClose,children,anchor}:{title:string;onClose:()=>void;children:ReactNode;anchor?:DialogAnchor}){
   const ref=useRef<HTMLDialogElement>(null)
-  useEffect(()=>{const el=ref.current!;el.showModal();return ()=>el.close()},[])
-  return <dialog ref={ref} className="library-dialog" aria-label={title} onCancel={e=>{e.preventDefault();e.stopPropagation();onClose()}}>
-    <header><h3>{title}</h3><button aria-label="Закрыть диалог" onClick={onClose}>×</button></header><div className="dialog-body">{children}</div></dialog>
+  const dismissed=useRef(false)
+  const buttons=()=>Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('.object-menu button:not(:disabled)')??[])
+  useLayoutEffect(()=>{
+    const el=ref.current!
+    el.showModal()
+    if(!anchor)return ()=>el.close()
+    const place=()=>{
+      const trigger=anchor.trigger.getBoundingClientRect()
+      const {x,y}=anchor.point??{x:trigger.left,y:trigger.bottom}
+      const {width,height}=el.getBoundingClientRect()
+      const right=document.documentElement.clientWidth-4,bottom=document.documentElement.clientHeight-4
+      el.style.left=Math.max(4,Math.min(x+width<=right?x:x-width,right-width))+'px'
+      el.style.top=Math.max(4,Math.min(y+height<=bottom?y:y-height,bottom-height))+'px'
+    }
+    place();buttons()[0]?.focus()
+    window.addEventListener('resize',place)
+    return ()=>{
+      window.removeEventListener('resize',place);el.close()
+      if(dismissed.current)anchor.trigger.focus({preventScroll:true})
+    }
+  },[anchor])
+  function dismiss(){dismissed.current=true;onClose()}
+  return <dialog ref={ref} className={anchor?'library-dialog anchored-dialog':'library-dialog'} aria-label={title}
+    onCancel={e=>{e.preventDefault();e.stopPropagation();dismiss()}}
+    onClick={e=>{if(anchor&&e.target===e.currentTarget){
+      const rect=e.currentTarget.getBoundingClientRect()
+      if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)dismiss()
+    }}}
+    onKeyDown={e=>{
+      if(!anchor||(e.key!=='ArrowDown'&&e.key!=='ArrowUp'))return
+      const items=buttons(),index=items.indexOf(document.activeElement as HTMLButtonElement)
+      e.preventDefault()
+      const next=index<0?(e.key==='ArrowDown'?0:items.length-1):(index+(e.key==='ArrowDown'?1:-1)+items.length)%items.length
+      items[next]?.focus()
+    }}>
+    <header><h3>{title}</h3><button aria-label="Закрыть диалог" onClick={dismiss}>×</button></header><div className="dialog-body">{children}</div></dialog>
 }
 const options=(values:Record<string,string>)=>Object.entries(values).map(([key,name])=><option key={key} value={key}>{name}</option>)
 export type DialogState={kind:Kind;item?:Item;parent:string|null;volume?:boolean;mode?:'move'|'delete'|'clearTitle'}

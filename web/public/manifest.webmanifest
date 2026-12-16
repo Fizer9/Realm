@@ -1,0 +1,14 @@
+{
+  "name": "Realms of Mastery",
+  "short_name": "Realm",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#151019",
+  "theme_color": "#151019",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon.png", "sizes": "64x64", "type": "image/png" }
+  ]
+}

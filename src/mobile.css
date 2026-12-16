@@ -1,0 +1,115 @@
+.hall-settings, .space-compact { display: none }
+
+@media (max-width: 660px), (pointer: coarse) and (max-height: 540px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+  .top { min-height: 52px; padding: 5px 12px; gap: 6px; flex-wrap: wrap }
+  .crest { font-size: 25px }
+  .brand { font-size: clamp(15px, 4.6vw, 20px) }
+  .hall-settings { display: block; margin-left: auto; font-size: 13px; min-height: 40px }
+  .controls { width: 100%; justify-content: space-between; gap: 3px }
+  .controls :is(button, select) { padding-inline: 5px; min-height: 40px }
+  .controls[data-expanded=false] { display: none }
+  .stage {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    background: radial-gradient(ellipse at 50% 20%, #543446, transparent 55%), #19141e;
+  }
+  .scene-title {
+    position: relative;
+    order: -1;
+    inset: auto;
+    padding-top: 14px;
+    text-align: center;
+  }
+  .scene-title h1 { font-size: clamp(27px, 7.6vw, 36px); margin: 3px 0 0 }
+  .scene-title p { display: none }
+  .hall-frame {
+    position: relative;
+    inset: auto;
+    transform: none;
+    width: 100%;
+    max-width: 540px;
+    margin-inline: auto;
+    aspect-ratio: auto;
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+    padding-bottom: 12px;
+  }
+  .camera {
+    position: relative;
+    height: auto;
+    aspect-ratio: 1440 / 850;
+    margin-bottom: 2px;
+    mask-image: linear-gradient(transparent, black 15%, black 78%, transparent);
+  }
+  .hotspot {
+    position: static;
+    transform: none;
+    flex: 1 0 56px;
+    max-height: 76px;
+    margin: 0 5%;
+    padding: 6px 4px;
+    border: 0;
+    border-radius: 0;
+    border-bottom: 1px solid #c794652e;
+    box-shadow: none;
+    background: transparent;
+    font-size: clamp(16px, 4.55vw, 20px);
+    gap: 12px;
+    white-space: normal;
+  }
+  .hotspot[data-destination=forge] { margin-top: 0 }
+  .hotspot:last-child { border-bottom: 0 }
+  .hotspot i { width: 34px; font-size: 26px; text-align: center; color: #f3c18a }
+  .hotspot small { display: block; color: #c8b9b7; font-size: 12px }
+  .hotspot::after { content: '›'; margin-left: auto; color: #d3a477; font-size: 24px }
+  .hotspot:active { background: #ffffff0b }
+  .diagnostics { top: 8px; bottom: auto; overflow-wrap: anywhere }
+  .dock {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding: 5px 3px calc(5px + env(safe-area-inset-bottom));
+    gap: 1px;
+  }
+  .dock button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 52px;
+    padding: 3px 0;
+    font: 500 clamp(10px, 2.8vw, 12px)/1.2 system-ui, sans-serif;
+    background: transparent;
+    border-color: transparent;
+  }
+  .space-name:has(+ .space-compact) { display: none }
+  .space-compact { display: inline }
+  .dock i { font-size: 21px; line-height: 1.15 }
+  .workspace-head { padding: 12px 16px }
+  .workspace-head h1 { font-size: 20px }
+  .study textarea { font-size: 16px }
+  .star-map { margin-bottom: 42px }
+  .star-map button { min-height: 40px; padding: 3px 6px }
+  .companion-space button { min-height: 44px }
+}
+
+@media (max-width: 660px) and (orientation: portrait) and (max-height: 680px) {
+  .scene-title { padding-top: 6px }
+  .scene-title span, .hotspot small { display: none }
+  .hall-frame { padding-bottom: 0 }
+  .camera { max-width: 57dvh; align-self: center }
+  .hotspot { flex-basis: 44px; padding-block: 2px; font-size: 16px }
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
+  .scene-title { display: none }
+  .hall-frame { max-width: none; display: grid; grid-template-columns: 48% 1fr; padding-bottom: 0 }
+  .camera { grid-row: 1 / 6; align-self: center }
+  .hotspot { min-height: 45px; padding-block: 2px }
+  .hotspot small { display: none }
+  .dock button { flex-direction: row; gap: 6px; min-height: 42px }
+}

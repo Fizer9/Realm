@@ -17,6 +17,11 @@ export function Embers({ intensity, active, reduced, report }: Props) {
 
   useEffect(() => {
     const element = host.current!
+    if (matchMedia('(pointer: coarse)').matches) {
+      setFallback(true)
+      report('CSS · мобильные эффекты')
+      return
+    }
     let disposed = false
     let release: (() => void) | undefined
     async function attach() {

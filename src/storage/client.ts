@@ -6,7 +6,11 @@ export type Meta = {id:string; title:string; revision:number; updatedAt:string; 
 export type Entry = {meta:Meta; body:string; etag:string;words:number}
 export type Catalog = {cases:Item[];shelves:Item[];books:Item[];pages:Meta[];trash:Meta[];root:string}
 export type LinkStatus = {repo:string;bound:boolean;encrypted:boolean;pending:number;lastSuccess:string|null;conflicts:string[];root:string}
-export const library = <T,>(op:string,args:Record<string,unknown>={}) => desktop()?invoke<T>('library',{op,args}):import('./preview').then(m=>m.preview(op,args) as T)
+export async function library<T>(op:string,args:Record<string,unknown>={}):Promise<T>{
+  if(desktop())return invoke<T>('library',{op,args})
+  const {browserLibrary}=await import('./browser')
+  return await browserLibrary(op,args) as T
+}
 export const problem = (e:unknown) => e instanceof Error ? e.message : String(e)
 export async function importPng(file:File) {
   if (file.size>4*1024*1024) throw Error('Размер PNG должен быть до 4 МиБ')

@@ -6,7 +6,7 @@ import {CollectionRoom} from './CollectionRoom'
 import {LibraryDialog} from './LibraryDialog'
 import {Binding} from './Binding'
 import {defaults} from '../storage/collection'
-import { Grimoire } from './Grimoire'
+import { Grimoire,GrimoirePreview } from './Grimoire'
 import { AstralLink } from './AstralLink'
 import { escapeLayers,useEscape } from '../navigation/useSpaces'
 import { checkedMarkdown, editable, parse } from '../storage/markdown'
@@ -14,6 +14,7 @@ import { desktop,library, problem, type LinkStatus,type Catalog, type Entry, typ
 
 type Pending={title:string;body:string}
 type Tone=''|'saved'|'saving'|'unsaved'
+const narrowReader=window.matchMedia('(max-width: 900px)')
 function contents(pages:Meta[]){
   const children=new Map<string,Meta[]>(),seen=new Set<string>(),rows:{page:Meta;depth:number}[]=[]
   const sorted=[...pages].sort((a,b)=>(a.createdAt??'').localeCompare(b.createdAt??'')||a.id.localeCompare(b.id))
@@ -31,18 +32,50 @@ function contents(pages:Meta[]){
   for(const page of pages)add(page,0)
   return rows
 }
+function VersionHistory({history,onClose,onRestore}:{history:Entry[];onClose:()=>void;onRestore:(version:Entry)=>Promise<void>}){
+  const [past,setPast]=useState<Entry|null>(null)
+  const [source,setSource]=useState(false),[confirm,setConfirm]=useState(false)
+  const [busy,setBusy]=useState(false),[error,setError]=useState('')
+  const request=useRef<HTMLButtonElement>(null),cancel=useRef<HTMLButtonElement>(null)
+  useLayoutEffect(()=>{if(confirm)cancel.current?.focus()},[confirm])
+  function dismissConfirmation(){setError('');setConfirm(false);request.current?.focus()}
+  return <LibraryDialog title="История версий" onClose={()=>{if(!busy){if(confirm)dismissConfirmation();else onClose()}}}>
+    <div className="version-list">{history.length?history.map(h=><button key={h.etag} disabled={confirm} aria-pressed={past?.etag===h.etag} onClick={()=>{setPast(h);setSource(false)}}>Версия {h.meta.revision} · {new Date(h.meta.updatedAt).toLocaleString()}</button>):<p>Предыдущих версий пока нет.</p>}</div>
+    {past&&<>
+      <div className="version-preview">{source?<pre>{past.body}</pre>:<GrimoirePreview key={past.etag} content={parse(past.body)}/>}</div>
+      <button aria-pressed={source} disabled={confirm} onClick={()=>setSource(!source)}>Исходник</button>
+      <button ref={request} aria-disabled={confirm} onClick={()=>setConfirm(true)}>Восстановить как новую версию</button>
+      {confirm&&<div className="version-confirm">
+        <p role="status">Восстановить версию {past.meta.revision}? Текущая останется в истории.</p>
+        {error&&<p role="alert">{error}</p>}
+        <button ref={cancel} disabled={busy} onClick={dismissConfirmation}>Отмена</button>
+        <button disabled={busy} onClick={async()=>{
+          setBusy(true);setError('')
+          try{await onRestore(past)}catch(e){setError(problem(e))}finally{setBusy(false)}
+        }}>Восстановить</button>
+      </div>}
+    </>}
+  </LibraryDialog>
+}
 export function StoredLibrary({active}:{active:boolean}) {
   const [catalog,setCatalog]=useState<Catalog|null>(null),[book,setBook]=useState('')
   const [entry,setEntry]=useState<Entry|null>(null),[title,setTitle]=useState(''),[source,setSource]=useState('')
   const [raw,setRaw]=useState(false),[epoch,setEpoch]=useState(0),[note,setNote]=useState<{text:string;tone:Tone}>({text:'',tone:''}),[error,setError]=useState('')
   const [name,setName]=useState(''),[action,setAction]=useState(''),[busy,setBusy]=useState(false),[link,setLink]=useState(false)
-  const [history,setHistory]=useState<Entry[]|null>(null),[past,setPast]=useState<Entry|null>(null)
+  const [history,setHistory]=useState<Entry[]|null>(null)
   const [section,setSection]=useState('')
-  const [toc,setToc]=useState(true),[trash,setTrash]=useState(false),[tools,setTools]=useState(false)
-  const [linkLabel,setLinkLabel]=useState(desktop()?'Локально':'Предпросмотр')
+  const [narrow,setNarrow]=useState(narrowReader.matches)
+  const [toc,setToc]=useState(!narrowReader.matches),[trash,setTrash]=useState(false),[tools,setTools]=useState(false)
+  const tocToggle=useRef<HTMLButtonElement>(null)
+  const [linkLabel,setLinkLabel]=useState(desktop()?'Локально':'На устройстве')
   const current=useRef<Entry|null>(null),pending=useRef<Pending|null>(null),saving=useRef<Promise<void>|null>(null)
   const failure=useRef(''),timer=useRef<number|undefined>(undefined),lastBody=useRef(''),lastTitle=useRef('')
   const alive=useRef(true),sheet=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    const resize=()=>{setNarrow(narrowReader.matches);setToc(!narrowReader.matches)}
+    narrowReader.addEventListener('change',resize)
+    return ()=>narrowReader.removeEventListener('change',resize)
+  },[])
   // Another page or entry starts from the top; switching spaces keeps the position.
   useLayoutEffect(()=>{sheet.current?.scrollTo({top:0})},[entry?.meta.id,book])
   const flush=useCallback(async()=>{
@@ -72,7 +105,11 @@ export function StoredLibrary({active}:{active:boolean}) {
   useEffect(()=>{
     alive.current=true
     const cleanup=()=>{alive.current=false;clearTimeout(timer.current)}
-    if(!desktop())return cleanup
+    if(!desktop()){
+      const onHide=()=>{if(document.hidden)void leave()}
+      document.addEventListener('visibilitychange',onHide)
+      return ()=>{cleanup();document.removeEventListener('visibilitychange',onHide)}
+    }
     const handle=getCurrentWindow()
     const unlisten=handle.onCloseRequested(async e=>{if(!pending.current && !saving.current && !failure.current)return;e.preventDefault();if(await leave())await handle.destroy()})
     void unlisten.catch(e=>setError(problem(e)))
@@ -88,7 +125,7 @@ export function StoredLibrary({active}:{active:boolean}) {
     clearTimeout(timer.current);current.current=e;pending.current=null;failure.current=''
     lastBody.current=e?.body ?? '';lastTitle.current=e?.meta.title ?? ''
     setEntry(e);setTitle(lastTitle.current);setSource(lastBody.current);setRaw(!editable(lastBody.current))
-    setEpoch(n=>n+1);setHistory(null);setPast(null);setNote(e?{text:'Сохранено · версия '+e.meta.revision,tone:'saved'}:{text:'',tone:''})
+    setEpoch(n=>n+1);setHistory(null);setNote(e?{text:'Сохранено · версия '+e.meta.revision,tone:'saved'}:{text:'',tone:''})
   }
   async function refresh(){
     const c=await library<Catalog>('list');setCatalog(c);return c
@@ -105,6 +142,7 @@ export function StoredLibrary({active}:{active:boolean}) {
     const pages=c.pages.filter(p=>p.grimoireId===selected)
     const id=pages.find(p=>p.id===pageId)?.id ?? contents(pages)[0]?.page.id
     display(id?await library<Entry>('open',{id}):null);setBook(selected)
+    if(narrowReader.matches)setToc(false)
   }
   async function status(){
     if(desktop()){const s=await library<LinkStatus>('status');setLinkLabel(s.conflicts.length?'Конфликт':s.bound?(s.pending?'Есть изменения':'Синхронизировано'):'Локально')}
@@ -132,6 +170,7 @@ export function StoredLibrary({active}:{active:boolean}) {
   const pages=catalog?.pages.filter(p=>p.grimoireId===book)??[]
   const thematic=selected?.place.appearance?.form==='grimoire'
   const orderedPages=thematic?contents(pages):[...pages].sort((a,b)=>(a.createdAt??'').localeCompare(b.createdAt??'')||a.id.localeCompare(b.id)).map(page=>({page,depth:0}))
+  const showToc=toc&&(selected?.place.appearance?.form!=='scroll'||pages.length>1)
   function newPage(){setName('');setSection('');setAction('newPage')}
   function service(task:()=>Promise<void>){setTools(false);void work(task)}
   function back(){void work(async()=>{const previous=book;await reload();if(desktop())await status();requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('[data-id="'+previous+'"]')?.focus({preventScroll:true}))})}
@@ -140,42 +179,44 @@ export function StoredLibrary({active}:{active:boolean}) {
   useEscape('library',()=>{
     if(link){closeLink();return true}
     if(!selected)return
+    if(narrow&&showToc){setToc(false);tocToggle.current?.focus();return true}
     if(!busy)back()
     return true
   },escapeLayers.view)
   return <section className="stored-library" aria-busy={busy}>
-    {error&&<div role="alert"><p>{error}</p><button onClick={()=>void work(changed)}>Повторить</button>
+    {busy&&<div className="library-progress" role="progressbar" aria-label="Библиотека занята"/>}
+    {error&&<div className="library-error" role="alert"><p>{error}</p><button onClick={()=>void work(changed)}>Повторить</button>
     {current.current&&<button onClick={()=>void navigator.clipboard.writeText(lastBody.current).catch(e=>setError(problem(e)))}>Скопировать Markdown</button>}
     {pending.current&&!failure.current&&<button onClick={async()=>{const draft=pending.current;if(!draft)return
       try{const copy=await library<Meta>('newPage',{book,title:(draft.title||'Черновик')+' (копия)'})
         const e=await library<Entry>('open',{id:copy.id});await library('save',{id:copy.id,etag:e.etag,title:copy.title,body:draft.body})
         await reload(book,copy.id);setError('')}catch(e){setError(problem(e))}
     }}>Сохранить черновик отдельной страницей</button>}</div>}
-    {catalog&&<div className="room-view" hidden={!!book||link}><CollectionRoom data={catalog} refresh={refreshAfterChange} open={reload} busy={busy} active={active&&!book&&!link} onLink={()=>void work(async()=>setLink(true))} linkLabel={linkLabel} onTrash={()=>setTrash(true)}/></div>}
+    {catalog&&<div className="room-view" hidden={!!book||link}><CollectionRoom data={catalog} refresh={refreshAfterChange} open={reload} busy={busy} active={active&&!book&&!link} onLink={()=>void work(async()=>setLink(true))} linkLabel={linkLabel} onTrash={()=>setTrash(true)} onError={setError}/></div>}
     {link?<div className="connection-view"><button onClick={closeLink}>← Вернуться в библиотеку</button>
-      {desktop()?<AstralLink page={entry?.meta.id} changed={changed} restore={restore}/>:<p>В браузере коллекция хранится до перезагрузки вкладки. Файловое хранилище и синхронизация доступны в Windows-приложении.</p>}</div>:
+      {desktop()?<AstralLink page={entry?.meta.id} changed={changed} restore={restore}/>:<p>Коллекция хранится только в этом браузере на этом устройстве. Очистка данных сайта удалит её. Синхронизация с GitHub доступна в приложении для Windows.</p>}</div>:
     selected&&<div className="reader" data-form={selected.place.appearance?.form}><header className="reader-nav">
       <button title="Вернуться к шкафу" aria-label={selected.place.appearance?.form==='volume'?'Вернуться к собранию':'Вернуться к шкафу'} disabled={busy} onClick={back}>←</button>
-      <h3>{selected.title}</h3><small role="status" data-tone={note.tone||undefined}>{note.tone&&<i className="status-dot" aria-hidden="true"/>}{note.tone==='saved'&&<span aria-hidden="true">✓ </span>}{note.text}</small>
-      <button aria-label="Содержание" aria-pressed={toc} onClick={()=>setToc(!toc)}>☰</button>
+      <h3 title={selected.title}>{selected.title}</h3><small role="status" title={note.text} data-tone={note.tone||undefined}>{note.tone&&<i className="status-dot" aria-hidden="true"/>}{note.tone==='saved'&&<span aria-hidden="true">✓ </span>}{narrow&&note.tone==='saved'?'Сохранено':note.text}</small>
+      <button ref={tocToggle} aria-label="Содержание" aria-pressed={showToc} onClick={()=>setToc(!toc)}>☰</button>
       <button aria-label="Действия страницы" onClick={()=>setTools(true)}>⋯</button></header>
       <div className="reader-columns">
-      {toc&&(selected.place.appearance?.form!=='scroll'||pages.length>1)&&<aside className="book-toc">
+      {showToc&&<aside className="book-toc" aria-label="Содержание">
         <Binding a={selected.place.appearance??defaults} title={selected.title} cover/><h4>Содержание</h4>
         {orderedPages.map(({page:p,depth})=><button key={p.id} style={{paddingInlineStart:8+Math.min(depth,5)*11}} aria-current={p.id===entry?.meta.id?'page':undefined} disabled={busy} onClick={()=>void work(()=>reload(book,p.id))}>{p.title}</button>)}
         <button onClick={newPage}>{thematic?'＋ Новая запись':'＋ Новая страница'}</button>
         {thematic&&entry&&<><h4>Связанные записи</h4>{entry.meta.links?.map(id=>{const target=pages.find(p=>p.id===id);return target&&<button key={id} onClick={()=>void work(()=>reload(book,id))}>{target.title}</button>})}
         <button disabled={pages.length<2} onClick={()=>setAction('links')}>Настроить связи</button></>}</aside>}
-      <div className="manuscript" ref={sheet}><fieldset disabled={busy}>
+      <div className="manuscript" ref={sheet} onClick={()=>{if(narrow&&toc)setToc(false)}}><div className="sheet"><fieldset disabled={busy}>
         {entry?<><input className="page-title" aria-label="Название страницы" value={title} onChange={e=>{setTitle(e.target.value);lastTitle.current=e.target.value;queue()}}/>
         {raw?<textarea aria-label="Исходный Markdown" value={source} onChange={e=>{setSource(e.target.value);lastBody.current=e.target.value;failure.current='';queue()}}/>:
         <Grimoire key={epoch} stored draft={parse(entry.body)} save={edited}/>}</>:<button onClick={newPage}>Создать первую страницу</button>}
-      </fieldset></div></div></div>}
-    {!catalog&&!error&&<p>Открывается библиотека…</p>}
+      </fieldset></div></div></div></div>}
+    {!catalog&&!error&&<><p className="sr-only" role="status">Открывается библиотека…</p><div className="library-skeleton" aria-hidden="true"><i/><i/><i/></div></>}
     {tools&&<LibraryDialog title="Действия страницы" onClose={()=>setTools(false)}><div className="object-menu">
       <button onClick={()=>{setTools(false);newPage()}}>Новая страница</button>
       {entry&&<><button onClick={()=>service(async()=>{await flush();setNote({text:'Сохранено',tone:'saved'})})}>Сохранить</button>
-      <button onClick={()=>service(async()=>{setHistory(await library<Entry[]>('history',{id:entry.meta.id}));setPast(null)})}>История версий</button>
+      <button onClick={()=>service(async()=>setHistory(await library<Entry[]>('history',{id:entry.meta.id})))}>История версий</button>
       <button onClick={()=>service(async()=>{if(raw&&!editable(lastBody.current))throw Error('Этот Markdown доступен в исходном виде');setSource(lastBody.current);setEntry(current.current);setRaw(!raw);setEpoch(n=>n+1)})}>{raw?'Визуальный редактор':'Исходный Markdown'}</button>
       <button onClick={()=>service(async()=>{await library('delete',{id:entry.meta.id,etag:current.current!.etag});await reload(book)})}>В корзину</button></>}
       <button onClick={()=>{setTools(false);setTrash(true)}}>Корзина</button>
@@ -185,8 +226,7 @@ export function StoredLibrary({active}:{active:boolean}) {
     })}>{entry.meta.links?.includes(p.id)?'✓ ': '＋ '}{p.title}</button>)}</div></LibraryDialog>}
     {action==='newPage'&&<LibraryDialog title="Новая страница" onClose={()=>setAction('')}><form onSubmit={e=>{e.preventDefault();void work(async()=>{const p=await library<Meta>('newPage',{book,title:name,parent:section||undefined});await reload(book,p.id);setAction('')})}}>
       <label>Название<input autoFocus required value={name} onChange={e=>setName(e.target.value)}/></label>{thematic&&pages.length>0&&<label>Раздел<select aria-label="Раздел" value={section} onChange={e=>setSection(e.target.value)}><option value="">В начале содержания</option>{pages.map(p=><option value={p.id} key={p.id}>{p.title}</option>)}</select></label>}<button disabled={busy}>Создать</button></form></LibraryDialog>}
-    {history&&<LibraryDialog title="История версий" onClose={()=>{setHistory(null);setPast(null)}}>{history.length?history.map(h=><button key={h.etag} onClick={()=>setPast(h)}>Версия {h.meta.revision} · {new Date(h.meta.updatedAt).toLocaleString()}</button>):<p>Предыдущих версий пока нет.</p>}
-      {past&&<><pre>{past.body}</pre><button onClick={()=>void work(()=>restore(past))}>Восстановить как новую версию</button></>}</LibraryDialog>}
+    {history&&<VersionHistory history={history} onClose={()=>setHistory(null)} onRestore={async version=>{await flush();await restore(version)}}/>}
     {trash&&<LibraryDialog title="Корзина" onClose={()=>setTrash(false)}>{catalog?.trash.length?catalog.trash.map(p=><button key={p.id} onClick={()=>void work(async()=>{await library('undelete',{id:p.id});await reload(p.grimoireId,p.id);setTrash(false)})}>Восстановить «{p.title}»</button>):<p>Корзина пуста.</p>}</LibraryDialog>}
     </section>
 }

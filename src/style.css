@@ -1,5 +1,20 @@
 * { box-sizing: border-box }
 :root { --bg: #151019; --accent: #ff9e5a; --secondary: #c18af4; --panel: #241a24; --surface: #382630; --line: #805b58; --muted: #c3b8b5; color-scheme: dark; font: 15px/1.45 "Segoe UI", sans-serif; background: var(--bg); color: #eee9e4 }
+:root {
+  --ink: #efe6db;
+  --ink-dim: #c9bcae;
+  --brass: #c9a468;
+  --brass-lit: #e9cf9c;
+  --ember: #e08a4c;
+  --surface-0: #1d181c;
+  --surface-1: #241d22;
+  --surface-2: #2f262b;
+  --leather: #2e2422;
+  --library-line: #5a4a4f;
+  --ok: #9dc08b;
+  --warn: #e0b45c;
+  --danger: #d0705c;
+}
 body { margin: 0 }
 button, select, input, textarea { font: inherit; color: inherit }
 button, select { cursor: pointer; background: #261c26; border: 1px solid #725557; border-radius: 5px; padding: 7px 12px }
@@ -68,6 +83,7 @@ button:disabled { cursor: default; opacity: .45 }
 .toolbar button:nth-child(2) {font-weight: bold}
 .toolbar button:nth-child(3) {font-style: italic}
 .toolbar button:nth-child(4) {text-decoration: underline}
+.toolbar button:nth-child(5) {text-decoration: line-through}
 .ProseMirror,.preview-page { background: #eddfc5; color: #332831; min-height: 170px; padding: 16px 22px; font: 16px/1.6 Georgia,serif; overflow-wrap: anywhere; border-radius: 0 0 5px 5px }
 .ProseMirror > :first-child,.preview-page > :first-child { margin-top: 0 }
 .ProseMirror a { color: #684677; text-decoration: underline }

@@ -8,12 +8,19 @@ import { importPng, problem } from '../storage/client'
 import { escapeLayers, useEscape } from '../navigation/useSpaces'
 
 const initial = '<h2>Проверка Moodle API</h2><p>Какие знания стоит сохранить после сегодняшней работы?</p><ul><li>Записать наблюдение о Moodle API.</li></ul>'
+const extensions=[StarterKit.configure({code:false,codeBlock:false,link:{openOnClick:false,autolink:false}}),
+  Highlight.configure({multicolor:true}),Ink,Attachment]
+
+export function GrimoirePreview({content}:{content:JSONContent}){
+  const editor=useEditor({extensions,content,editable:false,editorProps:{attributes:{lang:'ru'}}})
+  return <EditorContent editor={editor}/>
+}
+
 export function Grimoire({ draft, save, stored=false }: { draft: JSONContent | null; save: (value: JSONContent) => void; stored?:boolean }) {
   const [url, setUrl] = useState<string | null>(null)
   const [error, setError] = useState('')
   const editor = useEditor({
-    extensions: [StarterKit.configure({ code:false,codeBlock:false,link: { openOnClick: false, autolink: false } }),
-      Highlight.configure({ multicolor: true }), Ink, Attachment],
+    extensions,
     content: draft ?? initial,
     shouldRerenderOnTransaction: true,
     editorProps: { attributes: { 'aria-label': 'Страница гримуара', role: 'textbox', 'aria-multiline': 'true', lang: 'ru' } },
@@ -26,12 +33,12 @@ export function Grimoire({ draft, save, stored=false }: { draft: JSONContent | n
   },escapeLayers.form)
   if (!editor) return null
   const chain = () => editor.chain().focus()
-  const commands: [string, string, boolean | undefined, () => unknown, boolean?][] = [
+  const commands: [name:string, glyph:string, pressed:boolean|undefined, run:()=>unknown, disabled?:boolean, shortcut?:string][] = [
     ['Заголовок', 'H₂', editor.isActive('heading'), () => chain().toggleHeading({ level: 2 }).run()],
-    ['Жирный', 'Ж', editor.isActive('bold'), () => chain().toggleBold().run()],
-    ['Курсив', 'К', editor.isActive('italic'), () => chain().toggleItalic().run()],
-    ['Подчёркивание', 'Ч', editor.isActive('underline'), () => chain().toggleUnderline().run()],
-    ['Зачёркивание', 'abc', editor.isActive('strike'), () => chain().toggleStrike().run()],
+    ['Жирный', 'B', editor.isActive('bold'), () => chain().toggleBold().run(), undefined, 'Ctrl+B'],
+    ['Курсив', 'I', editor.isActive('italic'), () => chain().toggleItalic().run(), undefined, 'Ctrl+I'],
+    ['Подчёркивание', 'U', editor.isActive('underline'), () => chain().toggleUnderline().run(), undefined, 'Ctrl+U'],
+    ['Зачёркивание', 'S', editor.isActive('strike'), () => chain().toggleStrike().run(), undefined, 'Ctrl+Shift+S'],
     ['Цитата', '❝', editor.isActive('blockquote'), () => chain().toggleBlockquote().run()],
     ['Цветовое выделение', '▰', editor.isActive('highlight'), () => chain().toggleHighlight({ color: '#f5c47e' }).run()],
     ['Маркированный список', '• ≡', editor.isActive('bulletList'), () => chain().toggleBulletList().run()],
@@ -42,8 +49,8 @@ export function Grimoire({ draft, save, stored=false }: { draft: JSONContent | n
   ]
   return <div className="book-page">
     {!stored && <div className="book-heading"><span className="book-seal">❧</span><div><small>Демонстрационный гримуар</small><h3>Искусство интеграций</h3></div></div>}
-    <div className="toolbar" role="group" aria-label="Форматирование">{commands.map(([name, glyph, pressed, run, disabled]) =>
-      <button key={name} title={name} aria-label={name} aria-pressed={pressed} disabled={disabled}
+    <div className="toolbar" role="group" aria-label="Форматирование">{commands.map(([name, glyph, pressed, run, disabled, shortcut]) =>
+      <button key={name} title={shortcut?`${name} (${shortcut})`:name} aria-label={name} aria-pressed={pressed} disabled={disabled}
         onMouseDown={e => e.preventDefault()} onClick={run}>{glyph}</button>)}
     {stored && <>
       <label className="tool-icon" title="Цвет текста">А<input aria-label="Цвет текста" type="color" defaultValue="#467499" onChange={e=>chain().setMark('ink',{color:e.target.value}).run()}/></label>

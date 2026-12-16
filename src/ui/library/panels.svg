@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 228 640" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="shade">
+      <stop stop-color="#160907" stop-opacity=".9"/>
+      <stop offset=".13" stop-color="#240d07" stop-opacity=".35"/>
+      <stop offset=".72" stop-color="#70381b" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#180806" stop-opacity=".75"/>
+    </linearGradient>
+    <path id="arch" d="M21 442V153Q21 77 114 30Q207 77 207 153V442Z"/>
+    <g id="leaf" fill="none" stroke="currentColor" stroke-width="1.3">
+      <path d="M19 96V24H90Q30 50 19 96ZM25 64Q39 37 58 30H25ZM27 33q18 2 3 16q8-15 12-8"/>
+      <path d="M55 426H36V185Q36 118 76 99Q72 80 114 52Q156 80 152 99Q192 118 192 185V426H55"/>
+    </g>
+    <g id="star">
+      <circle r="20" fill="none"/><circle r="15" fill="none"/>
+      <path d="M0-28 4-5 20 0 4 4 0 28-4 4-20 0-4-5Z"/>
+      <path d="M-13-13 13 13M-13 13 13-13"/>
+    </g>
+  </defs>
+  <path fill="#1c0c07" d="M0 0h228v640H0z" opacity=".28"/>
+  <path fill="url(#shade)" d="M8 0h212v640H8z"/>
+  <g fill="none">
+    <path stroke="#140705" stroke-width="3" d="M7 0v640M221 0v640M0 455h228M0 472h228"/>
+    <path stroke="#ba7740" stroke-opacity=".45" d="M4 0v640M10 0v640M217 0v640M0 451h228M0 461h228M0 475h228"/>
+    <use href="#arch" stroke="#210e08" stroke-width="11"/>
+    <use href="#arch" stroke="#945128" stroke-width="5"/>
+    <use href="#arch" stroke="#301309" stroke-width="3" fill="url(#shade)"/>
+    <use href="#arch" stroke="#bd7d48" stroke-opacity=".44" transform="translate(-2 -2)"/>
+    <rect x="20" y="487" width="188" height="128" stroke="#190906" stroke-width="10" fill="url(#shade)"/>
+    <rect x="20" y="487" width="188" height="128" stroke="#824421" stroke-width="3"/>
+    <rect x="29" y="495" width="170" height="112" stroke="#ac713c" stroke-opacity=".45"/>
+  </g>
+  <use href="#leaf" color="#1b0906" transform="translate(1 2)"/>
+  <use href="#leaf" color="#9b612e" opacity=".65"/>
+  <use href="#leaf" color="#9b612e" opacity=".45" transform="translate(228 0) scale(-1 1)"/>
+  <use href="#star" fill="#8e5425" stroke="#aa7134" transform="translate(114 106)"/>
+  <path d="M114 133v64m-4-28 4 10 4-10-4-10z" stroke="#b48242" fill="none" opacity=".65"/>
+</svg>

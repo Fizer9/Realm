@@ -32,6 +32,6 @@ export function CompanionSpace(){
   const [error,setError]=useState('')
   return <div className="companion-space"><div className="fire-body"><FireBody/></div>
     <h2>Огненный элементаль</h2>
-    <button onClick={()=>{setError('');void openCompanion().catch(e=>setError(String(e.message??e)))}}>Открыть поверх окон</button>
+    {import.meta.env.MODE!=='pages'&&<button onClick={()=>{setError('');void openCompanion().catch(e=>setError(String(e.message??e)))}}>Открыть поверх окон</button>}
     {error&&<p role="status">{error}</p>}</div>
 }

@@ -1,0 +1,239 @@
+import {test,expect} from './fixture'
+import type {Page} from '@playwright/test'
+import type {Catalog} from '../../src/storage/client'
+import {defaults,type Item,type Place} from '../../src/storage/collection'
+
+const item=(id:string,title:string,parent:string|null,order:string,place:Partial<Place>={}):Item=>({
+  id,title,revision:1,etag:id,place:{parent,order,...place},
+})
+const appearance={...defaults,thickness:'manual' as const}
+const catalog:Catalog={
+  root:'test',trash:[],
+  cases:[
+    item('c1','Кабинет натуралиста',null,'5',{size:'compact',theme:'walnut'}),
+    item('c2','Небесная обсерватория',null,'8',{size:'regular',theme:'astral'}),
+    item('c3','Архив исследований',null,'b',{size:'large',theme:'ebony'}),
+    item('c4','Кабинет трав',null,'d',{size:'compact',theme:'birch'}),
+  ],
+  shelves:[
+    item('s11','Полевые записки','c1','5'),item('s12','','c1','8'),
+    ...['Карты неба','Инструменты',''].map((title,i)=>item(`s2${i}`,title,'c2','abc'[i])),
+    item('s31','Хроники экспедиций','c3','5'),item('s41','','c4','5'),
+  ],
+  books:[
+    item('wide','Дневник северной экспедиции к леднику','s11','4',{appearance:{...appearance,manualWidth:60}}),
+    item('narrow','Узкий корешок с длинным названием','s11','8',{appearance:{...appearance,manualWidth:22}}),
+    ...Array.from({length:14},(_,i)=>item(`b3${i}`,`Экспедиция ${i+1}`,'s31',(i+2).toString(16),{
+      appearance:{...appearance,manualWidth:46,height:(['pocket','normal','large','tall'] as const)[i%4]},
+    })),
+  ],
+  pages:[{id:'p1',grimoireId:'wide',title:'Длинная страница экспедиции',revision:1,updatedAt:'2026-01-01',words:4}],
+}
+
+async function openGallery(page:Page){
+  await page.addInitScript(data=>{
+    Object.assign(window,{__TAURI_INTERNALS__:{metadata:{currentWindow:{label:'main'}},transformCallback:()=>1,unregisterCallback:()=>{},invoke:async(cmd:string,p:{op:string})=>{
+      if(cmd==='plugin:event|listen')return 1
+      if(p?.op==='list')return structuredClone(data)
+      if(p?.op==='open')return {meta:data.pages[0],body:'Заметки о северном леднике.',etag:'p1',words:4}
+      return {bound:false,conflicts:[]}
+    }}})
+  },catalog)
+  await page.goto('/')
+  await page.locator('[data-space-link=library]').click()
+  await expect(page.locator('.bookcase')).toHaveCount(catalog.cases.length)
+}
+
+test('шкафы помещаются в галерее во время перестроения рядов',async({page})=>{
+  await page.setViewportSize({width:1600,height:900})
+  await openGallery(page)
+  const gallery=page.locator('.case-gallery')
+  const geometry=()=>gallery.evaluate(wall=>{
+    const rect=wall.getBoundingClientRect(),style=getComputedStyle(wall)
+    const left=rect.left+parseFloat(style.paddingLeft),right=rect.left+wall.clientWidth-parseFloat(style.paddingRight)
+    const rows=new Map<number,DOMRect[]>()
+    for(const cabinet of wall.querySelectorAll('.bookcase')){
+      const box=cabinet.getBoundingClientRect(),baseline=Math.round(box.bottom)
+      rows.set(baseline,[...(rows.get(baseline)??[]),box])
+    }
+    return [...rows.values()].map(row=>({
+      count:row.length,
+      left:Math.round(row[0].left-left),
+      right:Math.round(right-row.at(-1)!.right),
+    }))
+  })
+  await expect.poll(async()=>{
+    const [first,last]=await geometry()
+    return {first:first.count,left:first.left,last:last?.count,centered:last?.left===last?.right&&last?.left>120}
+  }).toEqual({first:3,left:0,last:1,centered:true})
+
+  // Arm the sampler before changing the viewport. ResizeObserver runs after
+  // animation-frame callbacks, so a measurement after setViewportSize can miss the first frame.
+  const transition=await gallery.evaluateHandle(wall=>{
+    const frames:{clientWidth:number;scrollWidth:number}[]=[]
+    const settled=new Promise<void>(resolve=>{
+      let stable=0
+      const sample=()=>{
+        if(innerWidth===1280){
+          const {clientWidth,scrollWidth}=wall
+          const previous=frames.at(-1)
+          frames.push({clientWidth,scrollWidth})
+          stable=previous?.clientWidth===clientWidth&&previous.scrollWidth===scrollWidth?stable+1:0
+          if(stable===2){resolve();return}
+        }
+        requestAnimationFrame(sample)
+      }
+      requestAnimationFrame(sample)
+    })
+    return {frames,settled}
+  })
+  await page.setViewportSize({width:1280,height:720})
+  const frames=await transition.evaluate(async({frames,settled})=>{await settled;return frames})
+  const rows=await geometry()
+  expect(rows.map(row=>row.count)).toEqual([2,2])
+  expect(rows.every(row=>Math.abs(row.left)<=1&&row.right>=-1)).toBe(true)
+  expect(frames.at(-1)!.scrollWidth).toBe(frames.at(-1)!.clientWidth)
+  expect(frames.filter(frame=>frame.scrollWidth>frame.clientWidth)).toEqual([])
+})
+
+test('после прокрутки и изменения окна каждый ряд шкафов стоит на своём полу',async({page})=>{
+  await openGallery(page)
+  const gallery=page.locator('.case-gallery')
+  for(const [width,height] of [[1920,1080],[1600,900],[1280,720],[1093,614],[720,540],[1920,1080]]){
+    await page.setViewportSize({width,height})
+    await gallery.evaluate(wall=>{wall.scrollTop=wall.scrollHeight})
+    await expect.poll(()=>gallery.evaluate(wall=>{
+      const feet=Array.from(wall.querySelectorAll('.case-foot'),foot=>foot.getBoundingClientRect().bottom)
+      const floors=Array.from(wall.querySelectorAll('.gallery-bay:not([hidden])'),bay=>{
+        const edge=bay.getBoundingClientRect().bottom
+        return {start:edge-parseFloat(getComputedStyle(bay).getPropertyValue('--floor')),edge}
+      })
+      const grounded=feet.every(y=>floors.some(floor=>floor.start<y&&y<floor.edge))
+      const occupied=floors.every(floor=>feet.some(y=>floor.start<y&&y<floor.edge))
+      return grounded&&occupied&&wall.clientWidth===wall.scrollWidth
+    })).toBe(true)
+  }
+  await page.emulateMedia({reducedMotion:'reduce'})
+  const spine=page.locator('.shelf-book').first()
+  await spine.hover()
+  await expect(spine.locator('.binding')).toHaveCSS('translate','none')
+  const menu=page.locator('.shelf-board .item-more').first()
+  await page.mouse.move(0,0)
+  await menu.focus()
+  await expect(menu).toHaveCSS('opacity','1')
+})
+
+test('узкая галерея, лента шкафов и выдвижное содержание',async({page})=>{
+  await page.setViewportSize({width:720,height:540})
+  await openGallery(page)
+  const gallery=page.locator('.case-gallery')
+  const ribbon=page.getByRole('navigation',{name:'Шкафы'})
+  const first=ribbon.getByRole('button',{name:'Шкаф Кабинет натуралиста'})
+  const last=ribbon.getByRole('button',{name:'Шкаф Кабинет трав'})
+  const wide=page.getByRole('button',{name:catalog.books[0].title,exact:true})
+  const narrow=page.getByRole('button',{name:catalog.books[1].title,exact:true})
+  await expect(page.getByRole('heading',{name:'Великая библиотека'})).toHaveAttribute('tabindex','-1')
+  await expect(page.locator('.collection-tools')).toHaveCSS('height','48px')
+  await expect(ribbon).toBeVisible()
+  expect(await gallery.evaluate(wall=>{
+    const cabinets=Array.from(wall.querySelectorAll('.bookcase'))
+    return {fits:wall.scrollWidth===wall.clientWidth,rows:new Set(cabinets.map(c=>c.getBoundingClientRect().bottom)).size}
+  })).toEqual({fits:true,rows:4})
+  for(const motion of ['no-preference','reduce'] as const){
+    await page.emulateMedia({reducedMotion:motion})
+    await last.click()
+    await expect(last).toHaveAttribute('aria-current','location')
+    await first.click()
+    await expect(first).toHaveAttribute('aria-current','location')
+  }
+  await expect(gallery.locator('.bookcase').first().locator('.carving')).toBeHidden()
+  const wideTitle=wide.locator('.spine-title')
+  await expect(wideTitle).toHaveCSS('white-space','normal')
+  expect(await wideTitle.evaluate(title=>{
+    const text=document.createRange();text.selectNodeContents(title)
+    const box=title.getBoundingClientRect()
+    return new Set(Array.from(text.getClientRects()).filter(part=>part.left>=box.left-1&&part.right<=box.right+1).map(part=>Math.round(part.left))).size
+  })).toBeGreaterThanOrEqual(2)
+  await expect(narrow.locator('.spine-title')).toHaveCSS('white-space','nowrap')
+  await expect(narrow.locator('.spine-title')).toHaveCSS('text-overflow','ellipsis')
+
+  await wide.click()
+  const reader=page.locator('.reader'),toc=reader.getByRole('button',{name:'Содержание'})
+  const contents=reader.getByRole('complementary',{name:'Содержание'})
+  await expect(toc).toHaveAttribute('aria-pressed','false')
+  await toc.click()
+  await expect(toc).toHaveAttribute('aria-pressed','true')
+  await expect(contents).toHaveCSS('position','absolute')
+  expect(await contents.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(contents).toHaveCount(0)
+  await expect(toc).toBeFocused()
+  await expect(reader).toBeVisible()
+  await toc.click()
+  await reader.getByLabel('Название страницы').click()
+  await expect(contents).toHaveCount(0)
+
+  for(const [width,height] of [[720,540],[1093,614],[1280,720],[1920,1080]]){
+    await page.setViewportSize({width,height})
+    expect(await reader.locator('.sheet').evaluate(sheet=>{
+      const box=sheet.getBoundingClientRect(),desk=sheet.parentElement!.getBoundingClientRect()
+      return box.width<=860&&Math.abs((box.left-desk.left)-(desk.right-box.right))<=9&&(innerWidth>900||desk.width-box.width<=12)
+    })).toBe(true)
+    expect(await reader.locator('.reader-nav').evaluate(nav=>{
+      const buttons=Array.from(nav.querySelectorAll('button'),button=>button.getBoundingClientRect())
+      return new Set(buttons.map(box=>Math.round(box.top))).size===1&&buttons.every(box=>box.right<=innerWidth)
+    })).toBe(true)
+  }
+})
+
+test('фокус меню шкафа и клавиши навигации по полке',async({page})=>{
+  await page.setViewportSize({width:720,height:540})
+  await openGallery(page)
+  const trigger=page.getByRole('button',{name:'Действия: Кабинет натуралиста'})
+  const dialog=page.getByRole('dialog')
+  const wide=page.getByRole('button',{name:catalog.books[0].title,exact:true})
+  const narrow=page.getByRole('button',{name:catalog.books[1].title,exact:true})
+
+  await trigger.click()
+  const first=dialog.getByRole('button',{name:'Добавить полку'})
+  await expect(first).toBeFocused()
+  const menuBox=(await dialog.boundingBox())!,triggerBox=(await trigger.boundingBox())!
+  expect(menuBox.x).toBeGreaterThanOrEqual(0)
+  expect(menuBox.x+menuBox.width).toBeLessThanOrEqual(720)
+  expect(Math.min(Math.abs(triggerBox.x-menuBox.x),Math.abs(triggerBox.x-menuBox.x-menuBox.width))).toBeLessThanOrEqual(8)
+  await page.keyboard.press('ArrowDown')
+  await expect(dialog.getByRole('button',{name:'Название и оформление'})).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(first).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(dialog.getByRole('button',{name:'Удалить'})).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+
+  await wide.click({button:'right'})
+  await expect(dialog.getByRole('button',{name:'Открыть'})).toBeFocused()
+  await page.mouse.click(3,3)
+  await expect(dialog).toHaveCount(0)
+  await expect(wide).toBeFocused()
+  await wide.click({button:'right'})
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(dialog).toHaveAccessibleName('Оформление книги')
+  await page.keyboard.press('Escape')
+
+  const shelf=page.getByRole('region',{name:'Полевые записки'})
+  const snapshot=await shelf.ariaSnapshot()
+  expect(snapshot).toMatch(/heading "Полевые записки"[\s\S]*button "Дневник/)
+  await expect(wide).toHaveAccessibleDescription(/Гримуар.*Страниц: 1.*Слов: 4/)
+  await trigger.focus()
+  await page.keyboard.press('Tab')
+  await expect(wide).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(narrow).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(narrow).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(wide).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Название страницы')).toHaveValue(catalog.pages[0].title)
+})

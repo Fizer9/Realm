@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-160 -160 320 320">
+  <defs>
+    <radialGradient id="glow">
+      <stop stop-color="#fff4b0" stop-opacity=".9"/>
+      <stop offset=".18" stop-color="#ffb939" stop-opacity=".5"/>
+      <stop offset=".52" stop-color="#ff881c" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#ff952d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bronze">
+      <stop stop-color="#37180c"/><stop offset=".25" stop-color="#c88944"/>
+      <stop offset=".45" stop-color="#865121"/><stop offset=".85" stop-color="#39180a"/><stop offset="1" stop-color="#78411c"/>
+    </linearGradient>
+    <linearGradient id="glass">
+      <stop stop-color="#f27a17"/><stop offset=".45" stop-color="#fffcbb"/><stop offset="1" stop-color="#de5e0c"/>
+    </linearGradient>
+  </defs>
+  <circle r="160" fill="url(#glow)"/>
+  <g fill="url(#bronze)" stroke="#271107" stroke-linejoin="round">
+    <path d="M0-74 6-53 16-43 8-28 8 23Q28 55 6 69L0 90-6 69Q-28 55-8 23L-8-28-16-43-6-53Z"/>
+    <path d="M-4 39Q-6 69-18 51Q-21 41-13 43Q-7 47-14 50Q-12 55-10 51V41H10V51Q12 55 14 50Q7 47 13 43Q21 41 18 51Q6 69 4 39Z"/>
+    <path d="M-20-24H20L14 27H-14Z" fill="url(#glass)"/>
+    <path d="M0-59 4-48 3-40 24-24 22-21H-22L-24-24-3-40-4-48ZM-20 26H20L18 31 10 35 6 42H-6L-10 35-18 31Z"/>
+    <path d="M-19-22-13 27M19-22 13 27M-9-22-6 27M9-22 6 27" stroke="#713409" stroke-width="2"/>
+    <path d="M-20-25H20M-16 27H16M-13-27-2-39" stroke="#fac077"/>
+  </g>
+  <circle r="69" fill="url(#glow)" opacity=".65"/>
+</svg>
