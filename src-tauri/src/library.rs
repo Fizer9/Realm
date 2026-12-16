@@ -80,7 +80,7 @@ pub fn run(s: &Store, op: &str, v: &Value) -> Result<Value> {
             )?;
             Ok(Value::Null)
         }
-        "connect" | "sync" | "remoteHistory" | "remoteVersion" => {
+        "connect" | "sync" | "enableEncryption" | "remoteHistory" | "remoteVersion" => {
             let repository = get("repo")?;
             let gh = Github::connect(repository, get("token")?)?;
             let key = if v["encrypted"] == true {
@@ -95,6 +95,12 @@ pub fn run(s: &Store, op: &str, v: &Value) -> Result<Value> {
             let mut state = sync::State::load(s)?;
             if op != "connect" && state.repo.is_empty() {
                 return Err("Сначала подключите репозиторий".into());
+            }
+            if op == "enableEncryption" {
+                let key = key.as_deref().ok_or("Введите ключ шифрования")?;
+                state.bind(&gh.identity, None)?;
+                sync::enable_encryption(s, &mut state, &gh, key)?;
+                return Ok(Value::Null);
             }
             state.bind(&gh.identity, key.as_deref())?;
             match op {

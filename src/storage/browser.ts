@@ -48,7 +48,7 @@ export async function transact<T>(mode:IDBTransactionMode,run:(transaction:IDBTr
 }
 
 export async function browserLibrary(op:string,args:Record<string,unknown>){
-  if(['status','connect','sync','newKey','resolve','conflict','remoteHistory','remoteVersion'].includes(op)){
+  if(['status','connect','sync','enableEncryption','newKey','resolve','conflict','remoteHistory','remoteVersion'].includes(op)){
     const {syncOperation}=await import('./browserSync')
     return syncOperation(op,args)
   }

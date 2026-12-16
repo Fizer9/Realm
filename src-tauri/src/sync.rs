@@ -156,8 +156,34 @@ pub fn sync(s: &Store, state: &mut State, remote: &impl Remote, key: Option<&[u8
     {
         return Err("Проверьте режим шифрования и ключ".into());
     }
+    synchronize(s, state, remote, key, false)
+}
+
+pub fn enable_encryption(
+    s: &Store,
+    state: &mut State,
+    remote: &impl Remote,
+    key: &[u8],
+) -> Result<()> {
+    if state.repo.is_empty() || state.encrypted || !state.key_id.is_empty() || key.len() != 32 {
+        return Err("Проверьте подключение и ключ шифрования".into());
+    }
+    synchronize(s, state, remote, Some(key), true)
+}
+
+fn synchronize(
+    s: &Store,
+    state: &mut State,
+    remote: &impl Remote,
+    key: Option<&[u8]>,
+    upgrade: bool,
+) -> Result<()> {
     let local = s.scan()?;
     let tree = remote.tree()?;
+    // A second device (or a retry after a lost response) may already see sealed files.
+    let converting = upgrade && tree.files.contains_key("realms-v1/plain/manifest.json");
+    let read_key = if converting { None } else { key };
+    let mut changes = Changes::new();
     let known: BTreeMap<_, _> = state
         .base
         .keys()
@@ -170,21 +196,29 @@ pub fn sync(s: &Store, state: &mut State, remote: &impl Remote, key: Option<&[u8
         if !w.starts_with("realms-v1/") {
             continue;
         }
-        let prefix = if state.encrypted {
+        let prefix = if read_key.is_some() {
             "realms-v1/sealed/"
         } else {
             "realms-v1/plain/"
         };
         if !w.starts_with(prefix) {
+            if key.is_none() && w.starts_with("realms-v1/sealed/") {
+                return Err("Хранилище зашифровано. Включите шифрование с тем же ключом.".into());
+            }
             return Err("В репозитории обнаружен другой режим или неизвестный формат. Передача остановлена.".into());
         }
         if let Some(path) = known.get(w) {
-            if state.base.get(path).is_some_and(|b| b.oid == *oid) {
+            if !upgrade && state.base.get(path).is_some_and(|b| b.oid == *oid) {
                 files.insert(path.clone(), oid.clone());
                 continue;
             }
         }
-        let (path, data) = unpack(w, remote.blob(oid)?, key)?;
+        let (path, data) = unpack(w, remote.blob(oid)?, read_key)?;
+        if converting {
+            // Replace all plain files and include any pending edits in the same commit.
+            changes.insert(w.clone(), None);
+            changes.insert(wire(&path, true), Some(pack(&path, &data, key)?));
+        }
         files.insert(path.clone(), oid.clone());
         downloads.insert(path, data);
     }
@@ -199,7 +233,6 @@ pub fn sync(s: &Store, state: &mut State, remote: &impl Remote, key: Option<&[u8
         .chain(state.base.keys())
         .cloned()
         .collect();
-    let mut changes = Changes::new();
     let mut apply: Changes = Changes::new();
     let mut expected = BTreeMap::new();
     let mut conflicts = BTreeMap::new();
@@ -209,9 +242,14 @@ pub fn sync(s: &Store, state: &mut State, remote: &impl Remote, key: Option<&[u8
         let digest = data.map(|b| hash(b));
         let oid = files.get(p);
         let lc = digest.as_deref() != before.map(|b| b.digest.as_str());
-        let rc = oid != before.map(|b| &b.oid);
         let incoming = downloads.get(p);
         let incoming_digest = incoming.map(|b| hash(b));
+        // A change in encryption alone is not a change to the document.
+        let rc = if upgrade {
+            incoming_digest.as_ref() != before.map(|b| &b.digest)
+        } else {
+            oid != before.map(|b| &b.oid)
+        };
         if lc && rc && digest != incoming_digest {
             conflicts.insert(
                 p.clone(),
@@ -228,10 +266,12 @@ pub fn sync(s: &Store, state: &mut State, remote: &impl Remote, key: Option<&[u8
             apply.insert(p.clone(), incoming.cloned());
         }
         if lc && !rc {
-            changes.insert(
-                wire(p, state.encrypted),
-                data.map(|b| pack(p, b, key)).transpose()?,
-            );
+            let name = wire(p, key.is_some());
+            if converting && data.is_none() {
+                changes.remove(&name);
+            } else {
+                changes.insert(name, data.map(|b| pack(p, b, key)).transpose()?);
+            }
         }
         if let Some(d) = if rc { incoming_digest } else { digest } {
             expected.insert(p.clone(), d);
@@ -245,6 +285,11 @@ pub fn sync(s: &Store, state: &mut State, remote: &impl Remote, key: Option<&[u8
     } else {
         remote.commit(&tree.head, &changes)?
     };
+    if upgrade {
+        for (path, conflict) in &mut state.conflicts {
+            conflict.oid = end.files.get(&wire(path, true)).cloned();
+        }
+    }
     for (p, b) in apply {
         // Detect edits by an external editor while the network operation was running.
         let target = s.root.join(&p);
@@ -268,7 +313,7 @@ pub fn sync(s: &Store, state: &mut State, remote: &impl Remote, key: Option<&[u8
             Some(digest) => {
                 let oid = end
                     .files
-                    .get(&wire(&p, state.encrypted))
+                    .get(&wire(&p, key.is_some()))
                     .ok_or("Не подтверждён удалённый файл")?
                     .clone();
                 state.base.insert(p, Base { digest, oid });
@@ -280,6 +325,10 @@ pub fn sync(s: &Store, state: &mut State, remote: &impl Remote, key: Option<&[u8
     }
     if state.conflicts.is_empty() {
         state.last_success = Some(now());
+    }
+    if upgrade {
+        state.encrypted = true;
+        state.key_id = hash(key.ok_or("Введите ключ шифрования")?);
     }
     state.save(s)
 }

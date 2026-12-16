@@ -113,14 +113,20 @@ async function status(local:Local):Promise<LinkStatus>{
     lastSuccess:state.lastSuccess,conflicts:[...state.conflicts.keys()],root:local.catalog.root}
 }
 
-async function synchronize(local:Local,remote:Remote,key:CryptoKey|null,connecting:boolean) {
+async function synchronize(local:Local,remote:Remote,key:CryptoKey|null,connecting:boolean,upgrade=false) {
   const {files,state}=local
   const tree=await remote.snapshot(await remote.ref())
-  const prefix=key?'realms-v1/sealed/':'realms-v1/plain/'
+  // Another device may have already converted the repository. Authenticate all
+  // sealed blobs before adopting its key, even when we have an old sync base.
+  const converting=upgrade && tree.files.has('realms-v1/plain/manifest.json')
+  const readKey=converting?null:key
+  const prefix=readKey?'realms-v1/sealed/':'realms-v1/plain/'
   for(const name of tree.files.keys()){
-    if(!name.startsWith(prefix))throw Error('Режим шифрования не совпадает с репозиторием')
+    if(!name.startsWith(prefix))throw Error(!key && name.startsWith('realms-v1/sealed/')
+      ?'Хранилище зашифровано. Включите шифрование с тем же ключом.'
+      :'Режим шифрования не совпадает с репозиторием')
   }
-  const manifestName=await wire('manifest.json',key)
+  const manifestName=await wire('manifest.json',readKey)
   const manifestId=tree.files.get(manifestName)
   if((tree.files.size || state.base.size) && !manifestId)throw Error('В репозитории отсутствует манифест')
   if(connecting){
@@ -133,8 +139,10 @@ async function synchronize(local:Local,remote:Remote,key:CryptoKey|null,connecti
   }
 
   const known=new Map<string,string>()
-  for(const path of state.base.keys())known.set(await wire(path,key),path)
+  if(!upgrade)for(const path of state.base.keys())known.set(await wire(path,key),path)
   const incoming=new Map<string,{base:Base;doc?:Document}>()
+  const changes=new Map<string,Bytes|null>()
+  const converted=new Map<string,Base>()
   for(const [name,oid] of tree.files){
     const path=known.get(name)
     const previous=path && state.base.get(path)
@@ -142,14 +150,22 @@ async function synchronize(local:Local,remote:Remote,key:CryptoKey|null,connecti
       incoming.set(path,{base:previous})
       continue
     }
-    const file=await unpack(name,await remote.blob(oid),key)
+    const file=await unpack(name,await remote.blob(oid),readKey)
     const doc=decode(file.path,file.bytes)
     const hash=await digest(canonical(doc))
-    incoming.set(file.path,{base:{oid,hash},doc})
+    const base={oid,hash}
+    incoming.set(file.path,{base,doc})
+    if(converting){
+      // Stage one atomic tree change. Preserve the original bytes (including
+      // Windows metadata) unless a local edit supersedes them below.
+      const sealed=await wire(file.path,key)
+      changes.set(name,null)
+      changes.set(sealed,await pack(file.path,file.bytes,key))
+      converted.set(sealed,base)
+    }
   }
 
   const paths=new Set([...files.keys(),...state.base.keys(),...incoming.keys()])
-  const changes=new Map<string,Bytes|null>()
   const updates=new Map<string,Document|null>()
   const outgoing=new Map<string,{name:string;hash?:string}>()
   state.conflicts.clear()
@@ -159,7 +175,8 @@ async function synchronize(local:Local,remote:Remote,key:CryptoKey|null,connecti
     const before=state.base.get(path)
     const other=incoming.get(path)
     const localChanged=hash!==before?.hash
-    const remoteChanged=other?.base.oid!==before?.oid
+    // Re-encryption changes every Git object ID, even for unchanged content.
+    const remoteChanged=upgrade?other?.base.hash!==before?.hash:other?.base.oid!==before?.oid
     if(localChanged && remoteChanged && hash!==other?.base.hash){
       state.conflicts.set(path,{local:bytes,remote:other?.doc && canonical(other.doc),before:other?.base})
       continue
@@ -167,7 +184,8 @@ async function synchronize(local:Local,remote:Remote,key:CryptoKey|null,connecti
     if(localChanged && !remoteChanged){
       if(bytes)decode(path,bytes)
       const name=await wire(path,key)
-      changes.set(name,bytes?await pack(path,bytes,key):null)
+      if(converting && !bytes)changes.delete(name)
+      else changes.set(name,bytes?await pack(path,bytes,key):null)
       outgoing.set(path,{name,hash})
       continue
     }
@@ -177,6 +195,11 @@ async function synchronize(local:Local,remote:Remote,key:CryptoKey|null,connecti
   }
   if(changes.size){
     await remote.publish(tree,changes)
+    // Includes the remote side of any unresolved conflicts.
+    for(const [name,base] of converted){
+      const oid=tree.files.get(name)
+      if(oid)base.oid=oid
+    }
     for(const [path,{name,hash}] of outgoing){
       if(hash)state.base.set(path,{hash,oid:tree.files.get(name)!})
       else state.base.delete(path)
@@ -250,6 +273,12 @@ export async function syncOperation(op:string,args:Record<string,unknown>){
   if(!state.identity && op!=='connect')throw Error('Сначала подключите репозиторий')
   const {key,fingerprint}=await protection(credentials.encrypted,credentials.key)
   const remote=await github(credentials.repo,credentials.token)
+  if(op==='enableEncryption'){
+    if(!key || state.fingerprint || state.identity!==remote.identity)
+      throw Error('Для перехода выберите привязанный незашифрованный репозиторий и укажите ключ')
+    state.fingerprint=fingerprint
+    return synchronize(local,remote,key,false,true)
+  }
   if(state.identity && (state.identity!==remote.identity || state.fingerprint!==fingerprint))
     throw Error('Проверьте привязанный репозиторий, режим и ключ')
   Object.assign(state,{repo:remote.repo,identity:remote.identity,fingerprint})

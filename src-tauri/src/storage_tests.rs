@@ -222,6 +222,88 @@ fn two_devices_encrypted() {
 }
 
 #[test]
+fn upgrade_encryption_in_place_and_join_with_offline_edits() {
+    let ta = Sandbox::new();
+    let tb = Sandbox::new();
+    let a = ta.open();
+    let b = tb.open();
+    let (book, p) = setup(&a);
+    let q = a.create("Вторая", Some(book.clone())).unwrap().id();
+    let deleted = a.create("Удалить", Some(book)).unwrap().id();
+    let remote = Fake::default();
+    let mut sa = State::default();
+    let mut sb = State::default();
+    sa.bind("repo", None).unwrap();
+    sb.bind("repo", None).unwrap();
+    sync(&a, &mut sa, &remote, None).unwrap();
+    sync(&b, &mut sb, &remote, None).unwrap();
+    let original = remote.files.borrow().clone();
+    save(&a, &p, "pending private text");
+    remove(&a, &deleted);
+    save(&b, &q, "offline changes");
+    let key = [41; 32];
+    remote.fail.set(true);
+    assert!(enable_encryption(&a, &mut sa, &remote, &key).is_err());
+    assert_eq!(*remote.files.borrow(), original);
+    assert!(!State::load(&a).unwrap().encrypted);
+    remote.fail.set(false);
+    enable_encryption(&a, &mut sa, &remote, &key).unwrap();
+    assert_eq!(remote.head.get(), 2);
+    assert_eq!(remote.files.borrow().len(), original.len() - 1);
+    assert!(remote.files.borrow().iter().all(|(p, b)| {
+        p.starts_with("realms-v1/sealed/") && b.starts_with(b"RMG1")
+    }));
+    assert!(State::load(&a).unwrap().encrypted);
+    assert_eq!(sa.pending(&a).unwrap(), 0);
+    assert!(enable_encryption(&a, &mut sa, &remote, &key).is_err());
+    assert!(sync(&b, &mut sb, &remote, None).is_err());
+    assert!(enable_encryption(&b, &mut sb, &remote, &[42; 32]).is_err());
+    assert_eq!(remote.head.get(), 2);
+    enable_encryption(&b, &mut sb, &remote, &key).unwrap();
+    assert!(sb.conflicts.is_empty());
+    assert_eq!(b.load(&p).unwrap()["body"], "pending private text");
+    assert!(b.load(&deleted).is_err());
+    sync(&a, &mut sa, &remote, Some(&key)).unwrap();
+    assert_eq!(a.load(&q).unwrap()["body"], "offline changes");
+    assert_eq!(remote.head.get(), 3);
+}
+
+#[test]
+fn migration_preserves_conflict_copies_and_rejects_mixed_trees() {
+    let ta = Sandbox::new();
+    let tb = Sandbox::new();
+    let a = ta.open();
+    let b = tb.open();
+    let (_, p) = setup(&a);
+    let remote = Fake::default();
+    let mut sa = State::default();
+    let mut sb = State::default();
+    sa.bind("repo", None).unwrap();
+    sb.bind("repo", None).unwrap();
+    sync(&a, &mut sa, &remote, None).unwrap();
+    sync(&b, &mut sb, &remote, None).unwrap();
+    save(&a, &p, "from A");
+    save(&b, &p, "from B");
+    sync(&a, &mut sa, &remote, None).unwrap();
+    let key = [22; 32];
+    let stray = wire("manifest.json", true);
+    remote.files.borrow_mut().insert(stray.clone(), vec![0]);
+    assert!(enable_encryption(&b, &mut sb, &remote, &key).is_err());
+    assert_eq!(remote.head.get(), 2);
+    remote.files.borrow_mut().remove(&stray);
+    enable_encryption(&b, &mut sb, &remote, &key).unwrap();
+    let path = page_path(&p).unwrap();
+    let c = conflict_view(&b, &sb.conflicts[&path]).unwrap();
+    assert_eq!(c["local"]["body"], "from B");
+    assert_eq!(c["remote"]["body"], "from A");
+    resolve(&b, &mut sb, &path, "local", "").unwrap();
+    sync(&b, &mut sb, &remote, Some(&key)).unwrap();
+    assert!(sb.conflicts.is_empty());
+    enable_encryption(&a, &mut sa, &remote, &key).unwrap();
+    assert_eq!(a.load(&p).unwrap()["body"], "from B");
+}
+
+#[test]
 fn living_migrates_once_and_backs_up_exact_bytes() {
     let tmp = Sandbox::new();
     let s = tmp.open();

@@ -449,6 +449,8 @@
 .astral-link [type=checkbox] { flex: none; width: 20px; height: 20px }
 .astral-link .versions { grid-template-columns: repeat(auto-fit, minmax(min(270px,100%),1fr)); overflow-wrap: anywhere }
 .astral-link .versions ~ button { margin: 4px }
+.astral-link .encryption-info { display: grid; gap: 8px; padding: 12px; border-left: 3px solid var(--brass); background: var(--surface-2) }
+.astral-link .encryption-info strong { color: var(--brass-lit) }
 .stored-library .sync-warning { color: var(--warn); overflow-wrap: anywhere; margin-left: var(--library-title-width) }
 @media(max-width:660px) {
   .stored-library .sync-warning { margin: 0 }
