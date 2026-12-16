@@ -1,5 +1,28 @@
 .hall-settings, .space-compact { display: none }
 
+.update-notice {
+  position: fixed;
+  z-index: 100;
+  inset-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+  bottom: calc(78px + env(safe-area-inset-bottom));
+  max-width: 360px;
+  margin-inline: auto;
+  padding: 14px;
+  border: 1px solid var(--brass);
+  border-radius: 10px;
+  background: var(--surface-1);
+  box-shadow: 0 6px 28px #0009;
+  color: var(--brass-lit);
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 10px;
+  text-align: center;
+}
+.update-notice > :is(div,p) { grid-column: 1 / -1; margin: 0 }
+.update-notice p { color: var(--danger) }
+.update-notice button { min-height: 44px; color: var(--ink) }
+.update-notice button:first-of-type { background: var(--brass-lit); color: var(--surface-0) }
+
 @media (max-width: 660px), (pointer: coarse) and (max-height: 540px) {
   .app {
     grid-template-columns: minmax(0, 1fr);

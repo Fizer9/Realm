@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import type { JSONContent } from '@tiptap/react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import './living-library.css'
@@ -57,7 +57,8 @@ function VersionHistory({history,onClose,onRestore}:{history:Entry[];onClose:()=
     </>}
   </LibraryDialog>
 }
-export function StoredLibrary({active}:{active:boolean}) {
+export type LibraryHandle = {prepareUpdate:()=>Promise<boolean>}
+export function StoredLibrary({active,ref}:{active:boolean;ref?:Ref<LibraryHandle>}) {
   const [catalog,setCatalog]=useState<Catalog|null>(null),[book,setBook]=useState('')
   const [entry,setEntry]=useState<Entry|null>(null),[title,setTitle]=useState(''),[source,setSource]=useState('')
   const [raw,setRaw]=useState(false),[epoch,setEpoch]=useState(0),[note,setNote]=useState<{text:string;tone:Tone}>({text:'',tone:''}),[error,setError]=useState('')
@@ -105,6 +106,14 @@ export function StoredLibrary({active}:{active:boolean}) {
   const leave=useCallback(async()=>{
     try{await flush();return true}catch(e){setError(problem(e));setNote({text:'Есть несохранённые изменения',tone:'unsaved'});return false}
   },[flush])
+  useImperativeHandle(ref,()=>({
+    async prepareUpdate(){
+      if(busy||syncing)throw Error('Дождитесь завершения работы с библиотекой и повторите попытку.')
+      if((session||link)&&!window.confirm('После обновления потребуется снова ввести данные для синхронизации. Сохраните ключ и текст правок перед перезагрузкой. Продолжить?'))return false
+      if(!await leave())throw Error('Не удалось сохранить страницу. Проверьте изменения в библиотеке.')
+      return true
+    },
+  }),[busy,syncing,session,link,leave])
   useEffect(()=>{
     alive.current=true
     const cleanup=()=>{alive.current=false;clearTimeout(timer.current)}

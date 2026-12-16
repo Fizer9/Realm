@@ -12,6 +12,8 @@ import { CompanionSpace } from './ui/Elemental'
 import { useSpaces } from './navigation/useSpaces'
 import { RoomStudy } from './ui/RoomStudy'
 import { Workspace } from './ui/Workspace'
+import { UpdateNotice } from './ui/UpdateNotice'
+import type { LibraryHandle } from './ui/StoredLibrary'
 const StoredLibrary = lazy(() => import('./ui/StoredLibrary').then(m=>({default:m.StoredLibrary})))
 import type { Intensity } from './effects/particles'
 const compactNames: Partial<Record<Space,string>> = { hall:'Дом', library:'Книги', observatory:'Звёзды', mastery:'Навыки' }
@@ -24,6 +26,7 @@ export default function App() {
   const inHall=space==='hall'
   const [renderer,setRenderer]=useState('Инициализация WebGL')
   const [drafts,setDrafts]=useState({forge:'',mastery:''})
+  const library = useRef<LibraryHandle>(null)
   const hallTrigger=useRef<HTMLElement|null>(null)
   const previous=useRef(space)
   const choose=useCallback((next:Space)=>{
@@ -56,7 +59,7 @@ export default function App() {
     </section>
     {destinations.filter(key=>visited.includes(key)).map(key=>
       <Workspace key={key} room={key} active={space===key} inline={key==='library'}>
-        {key==='library'?<Suspense fallback={<p>Открывается библиотека…</p>}><StoredLibrary active={space==='library'}/></Suspense>:
+        {key==='library'?<Suspense fallback={<p>Открывается библиотека…</p>}><StoredLibrary ref={library} active={space==='library'}/></Suspense>:
           key==='companion'?<CompanionSpace/>:
           <RoomStudy room={key} value={key==='observatory'?'':drafts[key]} update={value=>setDrafts(s=>({...s,[key]:value}))}/>}
       </Workspace>)}
@@ -67,5 +70,9 @@ export default function App() {
         {compactNames[key] && <span className="space-compact">{compactNames[key]}</span>}
       </button>)}</nav>
     {escapeHint&&<p className="escape-hint" role="status">Ещё раз Esc — вернуться в Обитель</p>}
+    {import.meta.env.MODE==='pages' && <UpdateNotice prepare={async()=>{
+      if ((drafts.forge || drafts.mastery) && !window.confirm('Черновики в Кузнице и Навыках исчезнут при перезагрузке. Продолжить?')) return false
+      return library.current?.prepareUpdate() ?? true
+    }}/>}
   </main>
 }

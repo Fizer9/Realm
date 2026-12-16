@@ -32,6 +32,9 @@ for (const asset of assets) {
   hash.update(asset).update(await readFile(join(output, asset)))
 }
 const version = hash.digest('hex').slice(0, 16)
+const index = join(output, 'index.html')
+const html = await readFile(index, 'utf8')
+await writeFile(index, html.replace('</head>', `  <meta name="realm-version" content="${version}">\n  </head>`))
 const urls = assets.map(asset => './' + asset)
 await writeFile(output + '/sw.js',
   `const version = '${version}'\nconst assets = ${JSON.stringify(urls)}\n${worker}`)
