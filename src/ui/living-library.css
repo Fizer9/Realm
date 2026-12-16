@@ -440,6 +440,21 @@
 .toolbar .tool-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:26px;color:#ece0c8;border:1px solid #786959;border-radius:3px;margin:0;cursor:pointer}
 .tool-icon input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .connection-view{overflow:auto;padding:18px}.connection-view>.astral-link{max-width:840px;margin:auto}
+.astral-link fieldset { display: grid; gap: 12px; margin: 0; grid-template-columns: minmax(0,1fr) }
+.astral-link :is(p,button) { margin: 0; overflow-wrap: anywhere }
+.astral-link > p { margin-bottom: 12px; color: var(--ink-dim) }
+.stored-library .astral-link label { display: flex; margin: 0; gap: 6px }
+.astral-link label:not(:has([type=checkbox])) { flex-direction: column; align-items: stretch }
+.astral-link input:not([type=checkbox]), .astral-link button { min-height: 44px; font-size: 16px }
+.astral-link [type=checkbox] { flex: none; width: 20px; height: 20px }
+.astral-link .versions { grid-template-columns: repeat(auto-fit, minmax(min(270px,100%),1fr)); overflow-wrap: anywhere }
+.astral-link .versions ~ button { margin: 4px }
+.stored-library .sync-warning { color: var(--warn); overflow-wrap: anywhere; margin-left: var(--library-title-width) }
+@media(max-width:660px) {
+  .stored-library .sync-warning { margin: 0 }
+  .connection-view { padding: 12px }
+  .connection-view > button { min-height: 44px }
+}
 @media(max-height:650px){
   .shelf-space{min-height:122px;padding-block:15px 4px}
   .case-foot{height:44px}

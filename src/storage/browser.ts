@@ -1,7 +1,6 @@
 import type {Catalog,Entry,Meta} from './client'
 import type {Item,Kind,Place} from './collection'
-import {parse} from './markdown'
-import type {JSONContent} from '@tiptap/react'
+import {wordsIn} from './wire'
 
 function openLibrary():Promise<IDBDatabase>{
   return new Promise((resolve,reject)=>{
@@ -18,7 +17,7 @@ function openLibrary():Promise<IDBDatabase>{
   })
 }
 
-function read<T>(request:IDBRequest):Promise<T>{
+export function read<T>(request:IDBRequest):Promise<T>{
   return new Promise((resolve,reject)=>{
     request.onsuccess=()=>resolve(request.result)
     request.onerror=()=>reject(request.error)
@@ -27,17 +26,17 @@ function read<T>(request:IDBRequest):Promise<T>{
 
 // Read and check the latest revision inside the same transaction as the write.
 // IndexedDB serializes overlapping writers, including other tabs.
-export async function browserLibrary(op:string,args:Record<string,unknown>){
+export async function transact<T>(mode:IDBTransactionMode,run:(transaction:IDBTransaction)=>Promise<T>){
   const db=await openLibrary()
   try{
-    const mode=['list','status','image','open','history'].includes(op)?'readonly':'readwrite'
     const transaction=db.transaction(['catalog','pages','versions','images'],mode)
     const committed=new Promise<void>((resolve,reject)=>{
       transaction.oncomplete=()=>resolve()
       transaction.onabort=()=>reject(transaction.error??Error('Сохранение прервано'))
     })
     try{
-      const result=await operate(transaction,op,args)
+      const result=await run(transaction)
+      if(mode==='readwrite')transaction.objectStore('catalog').put(crypto.randomUUID(),'generation')
       await committed
       return result
     }catch(error){
@@ -46,6 +45,24 @@ export async function browserLibrary(op:string,args:Record<string,unknown>){
       throw error
     }
   }finally{db.close()}
+}
+
+export async function browserLibrary(op:string,args:Record<string,unknown>){
+  if(['status','connect','sync','newKey','resolve','conflict','remoteHistory','remoteVersion'].includes(op)){
+    const {syncOperation}=await import('./browserSync')
+    return syncOperation(op,args)
+  }
+  const mode=['list','image','open','history'].includes(op)?'readonly':'readwrite'
+  return transact(mode,tx=>operate(tx,op,args))
+}
+
+export async function catalogIn(transaction:IDBTransaction):Promise<Catalog>{
+  return await read<Catalog|undefined>(transaction.objectStore('catalog').get('library'))??
+    {cases:[],shelves:[],books:[],pages:[],trash:[],root:'В этом браузере'}
+}
+
+export function remember(transaction:IDBTransaction,entry:Entry){
+  transaction.objectStore('versions').put(entry,[entry.meta.id,entry.meta.revision,entry.etag])
 }
 
 async function operate(transaction:IDBTransaction,op:string,args:Record<string,unknown>){
@@ -63,14 +80,13 @@ async function operate(transaction:IDBTransaction,op:string,args:Record<string,u
     return (await read<Entry[]>(versions.getAll(range))).reverse()
   }
   const store=transaction.objectStore('catalog')
-  const catalog:Catalog=await read<Catalog|undefined>(store.get('library'))??
-    {cases:[],shelves:[],books:[],pages:[],trash:[],root:'В этом браузере'}
+  const catalog=await catalogIn(transaction)
   const pages=transaction.objectStore('pages')
   const entry=id&&op!=='furniture'?await read<Entry|undefined>(pages.get(id)):undefined
   const saveCatalog=()=>store.put(catalog,'library')
   const live=catalog.pages.some(page=>page.id===id)
   function revise(previous:Entry,meta:Meta,body=previous.body){
-    versions.add(previous,[id,previous.meta.revision])
+    remember(transaction,previous)
     const next={meta,body,words:meta.words??previous.words,etag:crypto.randomUUID()}
     pages.put(next,id)
     catalog.pages=catalog.pages.map(page=>page.id===id?meta:page)
@@ -79,7 +95,6 @@ async function operate(transaction:IDBTransaction,op:string,args:Record<string,u
   }
   switch(op){
     case 'list':return catalog
-    case 'status':return {root:catalog.root,repo:'',bound:false,pending:0,conflicts:[]}
     case 'furniture':{
       const group=({case:'cases',shelf:'shelves',book:'books'} as const)[args.kind as Kind]
       const items=catalog[group], old=items.find(i=>i.id===id)
@@ -90,13 +105,17 @@ async function operate(transaction:IDBTransaction,op:string,args:Record<string,u
         saveCatalog()
         return null
       }
-      const item:Item={id:id||String(args.createId??crypto.randomUUID()),title,revision:(old?.revision??0)+1,etag:crypto.randomUUID(),place:structuredClone(args.place as Place)}
+      const now=new Date().toISOString()
+      const item:Item={...old,id:id||String(args.createId??crypto.randomUUID()),title,revision:(old?.revision??0)+1,
+        createdAt:old?.createdAt??now,updatedAt:now,etag:crypto.randomUUID(),place:structuredClone(args.place as Place)}
       if(!old && items.some(i=>i.id===item.id))return structuredClone(items.find(i=>i.id===item.id))
       if(old && group==='books' && old.place.appearance?.form!=='volumes' && item.place.appearance?.form==='volumes'){
         const collection={...item,id:crypto.randomUUID()}
         items.push(collection)
         old.place={parent:collection.id,order:'8',volumeNumber:1,appearance:{...item.place.appearance,form:'volume'}}
         old.etag=crypto.randomUUID()
+        old.updatedAt=now
+        old.revision++
         saveCatalog()
         return collection
       }
@@ -105,7 +124,8 @@ async function operate(transaction:IDBTransaction,op:string,args:Record<string,u
       return item
     }
     case 'newPage':{
-      const meta:Meta={id:crypto.randomUUID(),title,grimoireId:String(args.book),parentId:args.parent?String(args.parent):undefined,revision:1,updatedAt:new Date().toISOString(),words:0}
+      const now=new Date().toISOString()
+      const meta:Meta={id:crypto.randomUUID(),title,grimoireId:String(args.book),parentId:args.parent?String(args.parent):undefined,revision:1,createdAt:now,updatedAt:now,words:0}
       catalog.pages.push(meta)
       pages.add({meta,body:'',etag:crypto.randomUUID(),words:0},meta.id)
       saveCatalog()
@@ -117,8 +137,7 @@ async function operate(transaction:IDBTransaction,op:string,args:Record<string,u
     case 'save':{
       if(!entry || !live || entry.etag!==args.etag)throw Error('Страница была изменена')
       const body=String(args.body)
-      const collect=(n:JSONContent):string=>n.text??n.content?.map(collect).join(' ')??''
-      const words=collect(parse(body)).match(/[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*/gu)?.length??0
+      const words=wordsIn(body)
       const meta={...entry.meta,title,words,revision:entry.meta.revision+1,updatedAt:new Date().toISOString()}
       return revise(entry,meta,body)
     }

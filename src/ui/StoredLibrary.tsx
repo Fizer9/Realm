@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { JSONContent } from '@tiptap/react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import './living-library.css'
@@ -10,7 +10,7 @@ import { Grimoire,GrimoirePreview } from './Grimoire'
 import { AstralLink } from './AstralLink'
 import { escapeLayers,useEscape } from '../navigation/useSpaces'
 import { checkedMarkdown, editable, parse } from '../storage/markdown'
-import { desktop,library, problem, type LinkStatus,type Catalog, type Entry, type Meta } from '../storage/client'
+import { desktop,library, problem, type Credentials,type LinkStatus,type Catalog, type Entry, type Meta } from '../storage/client'
 
 type Pending={title:string;body:string}
 type Tone=''|'saved'|'saving'|'unsaved'
@@ -68,6 +68,9 @@ export function StoredLibrary({active}:{active:boolean}) {
   const [toc,setToc]=useState(!narrowReader.matches),[trash,setTrash]=useState(false),[tools,setTools]=useState(false)
   const tocToggle=useRef<HTMLButtonElement>(null)
   const [linkLabel,setLinkLabel]=useState(desktop()?'Локально':'На устройстве')
+  const [session,setSession]=useState<Credentials|null>(null)
+  const [syncing,setSyncing]=useState(false)
+  const [syncError,setSyncError]=useState('')
   const current=useRef<Entry|null>(null),pending=useRef<Pending|null>(null),saving=useRef<Promise<void>|null>(null)
   const failure=useRef(''),timer=useRef<number|undefined>(undefined),lastBody=useRef(''),lastTitle=useRef('')
   const alive=useRef(true),sheet=useRef<HTMLDivElement>(null)
@@ -145,7 +148,9 @@ export function StoredLibrary({active}:{active:boolean}) {
     if(narrowReader.matches)setToc(false)
   }
   async function status(){
-    if(desktop()){const s=await library<LinkStatus>('status');setLinkLabel(s.conflicts.length?'Конфликт':s.bound?(s.pending?'Есть изменения':'Синхронизировано'):'Локально')}
+    const s=await library<LinkStatus>('status')
+    const local=desktop()?'Локально':'На устройстве'
+    setLinkLabel(s.conflicts.length?'Конфликт':s.bound?(s.pending||!s.lastSuccess?'Есть изменения':'Синхронизировано'):local)
   }
   useEffect(()=>{void reload().then(status).catch(e=>setError(problem(e)))},[])
   async function work(f:()=>Promise<void>){
@@ -165,7 +170,52 @@ export function StoredLibrary({active}:{active:boolean}) {
     const saved=await library<Entry>('save',{id:v.meta.id,etag:current.current.etag,title:v.meta.title,body:v.body})
     await reload(book,saved.meta.id)
   }
-  const changed=async()=>{await reload(book,current.current?.meta.id);await status()}
+  const changed=async()=>{await reload(book,current.current?.meta.id);await status();setSyncError('')}
+  const refreshAfterSync=useEffectEvent(async()=>{
+    await status()
+    const previous=current.current
+    if(!previous){if(!busy)await refresh();return}
+    const latest=await library<Catalog>('list')
+    const present=latest.pages.some(p=>p.id===previous.meta.id)
+    const next=present?await library<Entry>('open',{id:previous.meta.id}):null
+    // Keep a draft typed while the remote request was in flight.
+    if(previous!==current.current||pending.current||saving.current||failure.current)return
+    setCatalog(latest)
+    if(previous.etag!==next?.etag)display(next)
+    if(!latest.books.some(item=>item.id===book))setBook('')
+  })
+  const autoSync=useEffectEvent(async()=>{
+    if(!session||link||!navigator.onLine||document.hidden)return
+    if(busy||syncing||saving.current||pending.current||document.querySelector('dialog[open]'))return 'retry'
+    setSyncing(true)
+    try{
+      await library('sync',session)
+      await refreshAfterSync()
+      setSyncError('')
+    }catch(e){setSyncError(problem(e))}
+    finally{setSyncing(false)}
+  })
+  useEffect(()=>{
+    if(!session||link)return
+    let timeout:number,disposed=false
+    const schedule=()=>{
+      clearTimeout(timeout)
+      timeout=window.setTimeout(async()=>{
+        if(await autoSync()==='retry'&&!disposed)schedule()
+      },5000)
+    }
+    schedule()
+    window.addEventListener('realm-library-change',schedule)
+    window.addEventListener('online',schedule)
+    document.addEventListener('visibilitychange',schedule)
+    return ()=>{
+      disposed=true
+      clearTimeout(timeout)
+      window.removeEventListener('realm-library-change',schedule)
+      window.removeEventListener('online',schedule)
+      document.removeEventListener('visibilitychange',schedule)
+    }
+  },[session,link,active])
   const selected=catalog?.books.find(i=>i.id===book)
   const pages=catalog?.pages.filter(p=>p.grimoireId===book)??[]
   const thematic=selected?.place.appearance?.form==='grimoire'
@@ -174,7 +224,8 @@ export function StoredLibrary({active}:{active:boolean}) {
   function newPage(){setName('');setSection('');setAction('newPage')}
   function service(task:()=>Promise<void>){setTools(false);void work(task)}
   function back(){void work(async()=>{const previous=book;await reload();if(desktop())await status();requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('[data-id="'+previous+'"]')?.focus({preventScroll:true}))})}
-  function closeLink(){void work(async()=>{setLink(false);await status()})}
+  function closeLink(){if(!syncing)void work(async()=>{setLink(false);await status()})}
+  function openLink(){if(!syncing)void work(async()=>setLink(true))}
   // Escape repeats the «←» buttons: one level up, saving the page first.
   useEscape('library',()=>{
     if(link){closeLink();return true}
@@ -192,9 +243,10 @@ export function StoredLibrary({active}:{active:boolean}) {
         const e=await library<Entry>('open',{id:copy.id});await library('save',{id:copy.id,etag:e.etag,title:copy.title,body:draft.body})
         await reload(book,copy.id);setError('')}catch(e){setError(problem(e))}
     }}>Сохранить черновик отдельной страницей</button>}</div>}
-    {catalog&&<div className="room-view" hidden={!!book||link}><CollectionRoom data={catalog} refresh={refreshAfterChange} open={reload} busy={busy} active={active&&!book&&!link} onLink={()=>void work(async()=>setLink(true))} linkLabel={linkLabel} onTrash={()=>setTrash(true)} onError={setError}/></div>}
-    {link?<div className="connection-view"><button onClick={closeLink}>← Вернуться в библиотеку</button>
-      {desktop()?<AstralLink page={entry?.meta.id} changed={changed} restore={restore}/>:<p>Коллекция хранится только в этом браузере на этом устройстве. Очистка данных сайта удалит её. Синхронизация с GitHub доступна в приложении для Windows.</p>}</div>:
+    {!link&&(syncError||linkLabel==='Конфликт')&&<button className="sync-warning" disabled={syncing} onClick={openLink}>Астральная связь · {syncError||'Конфликт версий'}</button>}
+    {catalog&&<div className="room-view" hidden={!!book||link}><CollectionRoom data={catalog} refresh={refreshAfterChange} open={reload} busy={busy} active={active&&!book&&!link} onLink={openLink} linkLabel={syncing?'Синхронизация…':linkLabel} onTrash={()=>setTrash(true)} onError={setError}/></div>}
+    {link?<div className="connection-view"><button disabled={syncing} onClick={closeLink}>← Вернуться в библиотеку</button>
+      <AstralLink page={entry?.meta.id} changed={changed} restore={restore} session={session} setSession={setSession} setWorking={setSyncing}/></div>:
     selected&&<div className="reader" data-form={selected.place.appearance?.form}><header className="reader-nav">
       <button title="Вернуться к шкафу" aria-label={selected.place.appearance?.form==='volume'?'Вернуться к собранию':'Вернуться к шкафу'} disabled={busy} onClick={back}>←</button>
       <h3 title={selected.title}>{selected.title}</h3><small role="status" title={note.text} data-tone={note.tone||undefined}>{note.tone&&<i className="status-dot" aria-hidden="true"/>}{note.tone==='saved'&&<span aria-hidden="true">✓ </span>}{narrow&&note.tone==='saved'?'Сохранено':note.text}</small>
@@ -220,7 +272,7 @@ export function StoredLibrary({active}:{active:boolean}) {
       <button onClick={()=>service(async()=>{if(raw&&!editable(lastBody.current))throw Error('Этот Markdown доступен в исходном виде');setSource(lastBody.current);setEntry(current.current);setRaw(!raw);setEpoch(n=>n+1)})}>{raw?'Визуальный редактор':'Исходный Markdown'}</button>
       <button onClick={()=>service(async()=>{await library('delete',{id:entry.meta.id,etag:current.current!.etag});await reload(book)})}>В корзину</button></>}
       <button onClick={()=>{setTools(false);setTrash(true)}}>Корзина</button>
-      <button onClick={()=>service(async()=>setLink(true))}>Астральная связь</button></div></LibraryDialog>}
+      <button disabled={syncing} onClick={()=>{setTools(false);openLink()}}>Астральная связь</button></div></LibraryDialog>}
     {action==='links'&&entry&&<LibraryDialog title="Связанные записи" onClose={()=>setAction('')}><div className="object-menu">{pages.filter(p=>p.id!==entry.meta.id).map(p=><button key={p.id} disabled={busy} aria-pressed={entry.meta.links?.includes(p.id)??false} onClick={()=>void work(async()=>{
       const live=current.current!;await library('toggleLink',{id:live.meta.id,etag:live.etag,target:p.id});await reload(book,live.meta.id)
     })}>{entry.meta.links?.includes(p.id)?'✓ ': '＋ '}{p.title}</button>)}</div></LibraryDialog>}

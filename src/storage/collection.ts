@@ -8,7 +8,7 @@ export const styles={bands:'Тиснёные пояса',filigree:'Филигр�
 export type Kind='case'|'shelf'|'book'
 export type Appearance={form:keyof typeof forms;height:keyof typeof heights;thickness:'auto'|'manual';manualWidth:number;binding:string;trim:string;style:keyof typeof styles;symbol:string;element:keyof typeof elements;description:string}
 export type Place={parent:string|null;order:string;theme?:keyof typeof materials;size?:keyof typeof sizes;volumeNumber?:number;appearance?:Appearance}
-export type Item={id:string;title:string;etag:string;revision:number;place:Place}
+export type Item={id:string;title:string;etag:string;revision:number;place:Place;createdAt?:string;updatedAt?:string;tags?:string[];parentId?:string;links?:string[]}
 export const defaults:Appearance={form:'grimoire',height:'normal',thickness:'auto',manualWidth:38,binding:'#315b62',trim:'#dfc588',style:'bands',symbol:'✧',element:'astral',description:''}
 export const growth={min:16,max:80,scale:800,reference:100000}
 export function width(a:Appearance,words:number){
