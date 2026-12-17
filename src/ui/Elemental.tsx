@@ -1,7 +1,10 @@
 import { useState } from 'react'
+import {desktop} from '../storage/client'
+import {useReducedMotion} from '../scene/Camera'
 import { openCompanion, activateHall, closeSpirit, dragSpirit, sizeSpirit } from '../system/windows'
 
 export function Elemental() {
+  const reduced=useReducedMotion()
   const [expanded, setExpanded] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -13,7 +16,7 @@ export function Elemental() {
     catch { setError('Размер окна недоступен') }
     finally { setBusy(false) }
   }
-  return <main className={'spirit ' + (expanded ? 'expanded' : '')}>
+  return <main data-reduced={reduced} className={'spirit ' + (expanded ? 'expanded' : '')}>
     <div className="spirit-top"><button className="fire-body" disabled={busy} onClick={toggle} aria-label={expanded ? 'Свернуть спутника' : 'Раскрыть спутника'}>
       <FireBody/></button>
       <div className="spirit-tools"><button aria-label="Закрыть спутника" onClick={() => run(closeSpirit)}>×</button>
@@ -32,6 +35,6 @@ export function CompanionSpace(){
   const [error,setError]=useState('')
   return <div className="companion-space"><div className="fire-body"><FireBody/></div>
     <h2>Огненный элементаль</h2>
-    {import.meta.env.MODE!=='pages'&&<button onClick={()=>{setError('');void openCompanion().catch(e=>setError(String(e.message??e)))}}>Открыть поверх окон</button>}
+    {desktop()?<button onClick={()=>{setError('');void openCompanion().catch(e=>setError(String(e.message??e)))}}>Открыть поверх окон</button>:<p>В приложении для Windows спутник может оставаться поверх других окон.</p>}
     {error&&<p role="status">{error}</p>}</div>
 }

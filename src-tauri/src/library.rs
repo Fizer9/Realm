@@ -13,10 +13,11 @@ pub fn run(s: &Store, op: &str, v: &Value) -> Result<Value> {
         "list" => s.snapshot(),
         "furniture" => crate::furniture::change(s, v),
         "book" => s.create(get("title")?, None),
-        "newPage" => s.create_in_section(
+        "newPage" => s.create_with_body(
             get("title")?,
             Some(get("book")?.into()),
             v["parent"].as_str(),
+            v["body"].as_str().unwrap_or(""),
         ),
         "toggleLink" => s.toggle_link(get("id")?, get("etag")?, get("target")?),
         "open" => s.load(get("id")?),

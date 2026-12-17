@@ -425,8 +425,20 @@ impl Store {
         book: Option<String>,
         parent: Option<&str>,
     ) -> Result<Value> {
+        self.create_with_body(title, book, parent, "")
+    }
+    pub fn create_with_body(
+        &self,
+        title: &str,
+        book: Option<String>,
+        parent: Option<&str>,
+        body: &str,
+    ) -> Result<Value> {
         if let Some(g) = &book {
             let owner: Meta = json_read(&self.root.join(book_path(g)?))?;
+            if owner.place.as_ref().is_some_and(|p| p.trashed_pages.is_some()) {
+                return Err("Сначала восстановите книгу из корзины".into());
+            }
             if owner
                 .place
                 .and_then(|p| p.appearance)
@@ -444,7 +456,7 @@ impl Store {
             m.parent_id = Some(key.to_owned());
         }
         let (path, bytes) = if m.grimoire_id.is_some() {
-            (page_path(&m.id)?, markdown(&m, "")?)
+            (page_path(&m.id)?, markdown(&m, body)?)
         } else {
             (
                 book_path(&m.id)?,

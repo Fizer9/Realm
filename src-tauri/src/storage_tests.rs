@@ -699,3 +699,34 @@ fn shelf_titles_are_optional_without_rewriting_existing_files() {
     assert_eq!(existing, read(&reopened.root.join(existing_path)).unwrap());
     assert_eq!(original_page, reopened.load(&page).unwrap());
 }
+
+#[test]
+fn trash_book_round_trip_preserves_pages_and_syncs() {
+    let a_dir = Sandbox::new();
+    let b_dir = Sandbox::new();
+    let a = a_dir.open();
+    let b = b_dir.open();
+    let (book, page_id) = setup(&a);
+    let initial = a.snapshot().unwrap();
+    let item = &initial["books"][0];
+    let mut place = item["place"].clone();
+    place["trashedPages"] = json!({(page_id.clone()):initial["pages"][0]["revision"]});
+    let edit = json!({"kind":"book","id":book,"etag":item["etag"],"title":item["title"],"place":place});
+    run(&a, "furniture", &edit).unwrap();
+    let remote = Fake::default();
+    let mut sa = State::default();
+    let mut sb = State::default();
+    sa.bind("test", None).unwrap();
+    sb.bind("test", None).unwrap();
+    sync(&a, &mut sa, &remote, None).unwrap();
+    sync(&b, &mut sb, &remote, None).unwrap();
+    let received = b.snapshot().unwrap();
+    let deleted = &received["books"][0];
+    assert_eq!(deleted["place"], place);
+    let restore = json!({"kind":"book","id":book,"etag":deleted["etag"],"title":item["title"],"place":item["place"]});
+    run(&b, "furniture", &restore).unwrap();
+    sync(&b, &mut sb, &remote, None).unwrap();
+    sync(&a, &mut sa, &remote, None).unwrap();
+    assert_eq!(a.snapshot().unwrap()["books"][0]["place"], item["place"]);
+    assert_eq!(a.load(&page_id).unwrap(), b.load(&page_id).unwrap());
+}

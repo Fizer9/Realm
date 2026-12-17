@@ -34,7 +34,7 @@ export function useSpaces(){
   const navigate=useCallback((space:Space)=>{
     if(space===current.current.space||document.querySelector('dialog[open]'))return
     const next={space,index:current.current.index+1}
-    window.history.pushState({...window.history.state,realmSpace:next},'')
+    window.history.pushState({...window.history.state,libraryPanel:null,realmSpace:next},'')
     show(next)
   },[show])
   const disarm=useCallback(()=>{clearTimeout(hintTimer.current);armed.current=false;setEscapeHint(false)},[])

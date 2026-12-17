@@ -12,6 +12,8 @@ const FIRST_SHELF: &str = "5ea51999-d48f-47ab-a91d-000000000002";
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Place {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trashed_pages: Option<std::collections::BTreeMap<String, u64>>,
     pub parent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<String>,
@@ -62,6 +64,17 @@ pub fn check(dir: &str, place: Option<&Place>) -> Result<()> {
             Err("Нет размещения".into())
         };
     };
+    if let Some(pages) = &p.trashed_pages {
+        if dir != BOOKS || p.appearance.as_ref().is_some_and(|a| a.form == "volumes") {
+            return Err("В корзину можно переместить только отдельную книгу".into());
+        }
+        for (page, revision) in pages {
+            id(page)?;
+            if *revision == 0 {
+                return Err("Некорректная версия страницы".into());
+            }
+        }
+    }
     if dir == PAGES
         || p.parent.is_some() != (dir != CASES)
         || p.order.is_empty()
@@ -152,6 +165,7 @@ fn starter(s: &Store, dir: &str, key: &str, title: &str, parent: Option<&str>) -
         parent: parent.map(str::to_owned),
         size: None,
         volume_number: None,
+        trashed_pages: None,
         order: "8".into(),
         theme: (dir == CASES).then(|| "walnut".into()),
         appearance: None,
@@ -183,6 +197,7 @@ pub fn migrate(s: &Store, old: &[(String, Vec<u8>)]) -> Result<()> {
             parent: Some(FIRST_SHELF.into()),
             size: None,
             volume_number: None,
+            trashed_pages: None,
             order: format!("8{}8", key.replace('-', "")),
             theme: None,
             appearance: Some(Appearance::default()),
@@ -294,6 +309,7 @@ pub fn change(s: &Store, v: &Value) -> Result<Value> {
             if p.extension() == Some(std::ffi::OsStr::new("json"))
                 && json_read::<Meta>(&p)?
                     .place
+                    .filter(|p| p.trashed_pages.is_none())
                     .and_then(|p| p.parent)
                     .as_deref()
                     == Some(key)

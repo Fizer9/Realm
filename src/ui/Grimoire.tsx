@@ -17,6 +17,7 @@ export function GrimoirePreview({content}:{content:JSONContent}){
 }
 
 export function Grimoire({ draft, save, stored=false }: { draft: JSONContent | null; save: (value: JSONContent) => void; stored?:boolean }) {
+  const [expanded,setExpanded]=useState(false)
   const [url, setUrl] = useState<string | null>(null)
   const [error, setError] = useState('')
   const editor = useEditor({
@@ -43,21 +44,22 @@ export function Grimoire({ draft, save, stored=false }: { draft: JSONContent | n
     ['Цветовое выделение', '▰', editor.isActive('highlight'), () => chain().toggleHighlight({ color: '#f5c47e' }).run()],
     ['Маркированный список', '• ≡', editor.isActive('bulletList'), () => chain().toggleBulletList().run()],
     ['Нумерованный список', '1 ≡', editor.isActive('orderedList'), () => chain().toggleOrderedList().run()],
-    ['Ссылка', '↗', editor.isActive('link'), () => { setError(''); setUrl(editor.getAttributes('link').href ?? '') }],
+    ['Ссылка', '↗', editor.isActive('link'), () => { setError(''); setExpanded(false);setUrl(editor.getAttributes('link').href ?? '') }],
     ['Отменить', '↶', undefined, () => chain().undo().run(), !editor.can().undo()],
     ['Повторить', '↷', undefined, () => chain().redo().run(), !editor.can().redo()],
   ]
   return <div className="book-page">
     {!stored && <div className="book-heading"><span className="book-seal">❧</span><div><small>Демонстрационный гримуар</small><h3>Искусство интеграций</h3></div></div>}
-    <div className="toolbar" role="group" aria-label="Форматирование">{commands.map(([name, glyph, pressed, run, disabled, shortcut]) =>
-      <button key={name} title={shortcut?`${name} (${shortcut})`:name} aria-label={name} aria-pressed={pressed} disabled={disabled}
+    <div className="toolbar" data-expanded={expanded} role="group" aria-label="Форматирование">{commands.map(([name, glyph, pressed, run, disabled, shortcut]) =>
+      <button key={name} data-main={['Жирный','Курсив','Заголовок','Маркированный список','Отменить'].includes(name)} title={shortcut?`${name} (${shortcut})`:name} aria-label={name} aria-pressed={pressed} disabled={disabled}
         onMouseDown={e => e.preventDefault()} onClick={run}>{glyph}</button>)}
     {stored && <>
       <label className="tool-icon" title="Цвет текста">А<input aria-label="Цвет текста" type="color" defaultValue="#467499" onChange={e=>chain().setMark('ink',{color:e.target.value}).run()}/></label>
       <label className="tool-icon" title="Цвет выделения">▧<input aria-label="Цвет выделения" type="color" defaultValue="#f5c47e" onChange={e=>chain().setHighlight({color:e.target.value}).run()}/></label>
       <label className="tool-icon" title="Вставить PNG">▣<input aria-label="Вставить PNG" type="file" accept="image/png" onChange={async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return
         try {const src=await importPng(file);if(!editor.isDestroyed)chain().insertContent({type:'image',attrs:{src,alt:file.name}}).run()}catch(err){setError(problem(err))}}}/></label>
-    </>}</div>
+    </>}
+    <button className="more-format" type="button" aria-expanded={expanded} onMouseDown={e=>e.preventDefault()} onClick={()=>setExpanded(!expanded)}>{expanded?'Скрыть':'Ещё'}</button></div>
     {url !== null && <form className="link-form" onSubmit={e => {
       e.preventDefault()
       let href = url.trim()

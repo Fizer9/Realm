@@ -124,6 +124,9 @@ export function wordsIn(body:string) {
 }
 function validatePlace(dir:string,place:Item['place']) {
   if(!place || typeof place.order!=='string' || !/^[0-9a-f]{1,4096}$/.test(place.order) || place.order.endsWith('0'))return false
+  const revisions=place.trashedPages
+  if(revisions!==undefined && (dir!=='grimoires'||place.appearance?.form==='volumes'||!revisions||
+    typeof revisions!=='object'||Array.isArray(revisions)||Object.entries(revisions).some(([id,n])=>!uuid(id)||!Number.isSafeInteger(n)||n<1)))return false
   if(dir==='bookcases')return place.parent===null && Object.hasOwn(materials,place.theme??'') && (!place.size||Object.hasOwn(sizes,place.size))
   if(!uuid(place.parent))return false
   if(dir==='shelves')return true

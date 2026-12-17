@@ -11,6 +11,7 @@ export function LibraryDialog({title,onClose,children,anchor}:{title:string;onCl
   useLayoutEffect(()=>{
     const el=ref.current!
     el.showModal()
+    el.querySelector<HTMLElement>('[data-initial-focus]')?.focus()
     if(!anchor)return ()=>el.close()
     const place=()=>{
       const trigger=anchor.trigger.getBoundingClientRect()
@@ -76,6 +77,7 @@ export function ObjectDialog({data,dialog,words,commit,close,manage}:{data:Catal
     {!mode&&kind==='case' && <label>Материал<select aria-label="Материал" value={theme} onChange={e=>setTheme(e.target.value as typeof theme)}>{options(materials)}</select></label>}
     {!mode&&kind==='book' && <>
     {volume?<label>Номер тома<input required type="number" min="1" max="4294967295" value={number||''} onChange={e=>setNumber(e.target.valueAsNumber)}/></label>:<label>Форма<select disabled={item?.place.appearance?.form==='volumes'} aria-label="Форма" value={a.form} onChange={e=>update('form',e.target.value as typeof a.form)}>{options(Object.fromEntries(Object.entries(forms).filter(([key])=>key!=='volume')))}</select></label>}
+    {!item&&<small className="form-hint">{{book:'Книга со страницами по порядку',grimoire:'Разделы и связи между записями',scroll:'Одна длинная запись',volumes:'Собрание с отдельными томами',volume:'Часть собрания'}[a.form]}</small>}
     {(item || name) && <div className="binding-preview"><Binding a={a} title={name} words={words}/><Binding a={a} title={name} cover/></div>}
     <details open={!!item}><summary>Переплёт и размеры</summary><div className="appearance-grid">
     <label>Высота<select aria-label="Высота" value={a.height} onChange={e=>update('height',e.target.value as typeof a.height)}>{options(heightNames)}</select></label>

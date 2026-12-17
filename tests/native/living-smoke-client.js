@@ -3,7 +3,7 @@
   const wait=async(fn,description)=>{
     const end=Date.now()+14000
     while(Date.now()<end){const value=fn();if(value)return value;await new Promise(r=>setTimeout(r,50))}
-    throw Error('Ожидание: '+description)
+    throw Error('Ожидание: '+description+' · '+(document.querySelector('[role=alert]')?.textContent??document.querySelector('.manuscript')?.innerHTML.slice(-145)??'Нет страницы'))
   }
   const invoke=async(op,args={})=>window.__TAURI_INTERNALS__.invoke('library',{op,args})
   const status=await invoke('status')
@@ -40,7 +40,7 @@
       await wait(()=>visible('img[alt="star.png"]').length,'изображение')
       await button('Действия страницы');await button('История версий')
       await wait(()=>visible('dialog[aria-label="История версий"] button').length>1,'история версий')
-      await button('Закрыть диалог');await button('Действия страницы');await button('В корзину')
+      await button('Закрыть диалог');await button('Действия страницы');await button('Удалить страницу')
       await wait(()=>visible('button').some(el=>el.textContent==='Создать первую страницу'),'корзина')
       await button('Действия страницы');await button('Корзина');await button('Восстановить «'+testBook+'»')
       await wait(()=>visible('img[alt="star.png"]').length,'восстановление PNG')

@@ -133,3 +133,24 @@ input, textarea { background: #19151e; border: 1px solid #785c62; border-radius:
 .astral-link fieldset>p{width:100%}.stored-library details{margin-top:1rem}.stored-library summary{cursor:pointer}
 
 @media(max-width:620px){.dock{gap:2px;justify-content:space-around;flex-wrap:nowrap}.dock button{flex-direction:column;gap:1px;padding:4px 2px;font-size:clamp(9px,2.6vw,12px);border-color:transparent}.dock i{font-size:16px}}
+
+:root{--ui: "Segoe UI",system-ui,sans-serif;--paper-ink:#302b27;--gold-button:linear-gradient(110deg,#e9c78e,#c89551)}
+[data-reduced=true] *,[data-reduced=true] *::after,[data-reduced=true] *::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+.controls{font:13px var(--ui)}
+.controls .diagnostics-toggle{color:var(--ink-dim);background:transparent;border-color:transparent}
+.controls button,.controls select{min-height:36px}
+.companion-space p{margin:0;max-width:36ch;text-align:center;line-height:1.6}
+@media(max-width:900px){.controls button,.controls select,.hall-settings{min-height:44px}.controls{justify-content:flex-start;gap:6px}}
+
+.study .session-note{display:block;margin:8px 0 12px;color:var(--ink-dim);font:14px/1.5 var(--ui)}
+.study textarea{min-height:clamp(130px,25vh,320px);padding:16px;font-size:17px}
+.study textarea::placeholder,.draft-options input::placeholder{color:#b4a8b1}
+.draft-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.draft-options label{display:grid;gap:6px;font:14px var(--ui);color:var(--ink-dim);margin:0}
+.draft-options :is(button,select,input),.connections button{min-width:0;min-height:44px;overflow-wrap:anywhere}
+.draft-options input{background:var(--surface-0);border:1px solid #92736f;border-radius:4px;padding:8px}
+.draft-options button:first-of-type{background:var(--gold-button);color:#28180d}
+.connections{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+@media(max-width:580px){.draft-options{grid-template-columns:1fr}.draft-options :is(select,input){font-size:16px}}
+
+.unsaved-return{position:fixed;z-index:20;bottom:calc(74px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:95vw;min-height:44px;background:#472c25;border-color:var(--warn);color:var(--brass-lit)}

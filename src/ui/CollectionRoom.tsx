@@ -5,6 +5,7 @@ import {library,type Catalog,type Meta} from '../storage/client'
 import {escapeLayers,useEscape} from '../navigation/useSpaces'
 import {useReducedMotion} from '../scene/Camera'
 import {between,defaults,forms,ordered,shelfLabel,width,type Item,type Kind} from '../storage/collection'
+import {locationOf} from './Trash'
 import {Binding,Crest} from './Binding'
 import {LibraryDialog,ObjectDialog,type Change,type DialogAnchor,type DialogState} from './LibraryDialog'
 
@@ -111,14 +112,14 @@ function ShelfSpace({children,onAdd,label,empty}:{children:React.ReactNode;onAdd
   }}>{children}<button className="place-new" data-empty={empty} onClick={onAdd} title={addLabel} aria-label={addLabel}>＋</button></div>
   {overflow&&<small className="shelf-overflow" title="Прокрутите ряд, измените толщину или добавьте полку.">Полка заполнена <span aria-hidden="true">↔</span><span className="sr-only"> Прокрутите ряд, измените толщину или добавьте полку.</span></small>}</>
 }
-export function CollectionRoom({data,refresh,open,busy,onLink,linkLabel,onTrash,active,onError}:{data:Catalog;refresh:()=>Promise<Catalog>;open:(book:string,page?:string)=>Promise<void>;busy:boolean;onLink:()=>void;linkLabel:string;onTrash:()=>void;active:boolean;onError:(message:string)=>void}){
+export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,busy,onLink,linkLabel,onTrash,active,onError}:{groupId:string;setGroupId:(id:string)=>void;removeBook:(item:Item)=>void;data:Catalog;refresh:()=>Promise<Catalog>;open:(book:string,page?:string,fresh?:boolean)=>Promise<void>;busy:boolean;onLink:()=>void;linkLabel:string;onTrash:()=>void;active:boolean;onError:(message:string)=>void}){
+  const trashCount=data.trash.length+(data.discarded?.length??0)
   const [dialog,setDialog]=useState<DialogState|null>(null),[menuState,setMenu]=useState<{subject:Subject;anchor:DialogAnchor}|null>(null)
   const menu=menuState?.subject
-  const [query,setQuery]=useState(''),[hints,setHints]=useState(true)
+  const [query,setQuery]=useState(''),[hints,setHints]=useState(false)
   const searchInput=useRef<HTMLInputElement>(null)
   const searchDismiss=useRef<number>(undefined)
   const [drag,setDrag]=useState<Subject|null>(null),[target,setTarget]=useState<Target|null>(null)
-  const [groupId,setGroupId]=useState('')
   const collection=data.books.find(b=>b.id===groupId&&b.place.appearance?.form==='volumes')
   const [undo,setUndo]=useState<{subject:Subject;before:Item['place'];etag:string}|null>(null)
   const [point,setPoint]=useState({x:0,y:0})
@@ -288,7 +289,7 @@ export function CollectionRoom({data,refresh,open,busy,onLink,linkLabel,onTrash,
     }
     if(change.open && saved.place.appearance?.form==='volumes'){setGroupId(saved.id);return}
     if(change.open){
-      const page=current.pages.find(p=>p.grimoireId===saved.id)??await library<Meta>('newPage',{book:saved.id,title:saved.title});await open(saved.id,page.id)
+      const page=current.pages.find(p=>p.grimoireId===saved.id)??await library<Meta>('newPage',{book:saved.id,title:saved.title});await open(saved.id,page.id,true)
     }
   }
   async function select(id:string,page?:string){
@@ -314,8 +315,46 @@ export function CollectionRoom({data,refresh,open,busy,onLink,linkLabel,onTrash,
   const bookMenu=menu?.kind==='book'?menu.item.place.appearance?.form:undefined
   const q=query.trim()
   const highlight=new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`,'iu')
-  const matches=q&&hints?[...data.books.map(b=>({id:b.id,book:b.id,title:b.title})),...data.pages.map(p=>({id:p.id,book:p.grimoireId!,title:p.title}))].filter(p=>highlight.test(p.title)):[]
-  const searchOpen=!!q&&hints
+  const searchOpen=hints&&active&&(!!q||!!data.books.length)
+  const matches=useMemo(()=>{
+    if(!searchOpen)return []
+    const byBook=new Map<string,Meta[]>()
+    for(const page of data.pages){
+      if(!page.grimoireId)continue
+      const group=byBook.get(page.grimoireId)??[]
+      group.push(page);byBook.set(page.grimoireId,group)
+    }
+    return data.books.flatMap(b=>{
+      const pages=byBook.get(b.id)??[]
+      const path=locationOf(data,b)
+      const rows=[{book:b.id,id:b.id,title:b.title,detail:path}]
+      if(q)for(const p of pages){
+        if(pages.length===1&&p.title===b.title)continue
+        rows.push({book:b.id,id:p.id,title:p.title,detail:b.title+' · '+path})
+      }
+      return rows.filter(p=>!q||highlight.test(p.title))
+    })
+  },[searchOpen,data,q])
+  let recent:Meta|undefined
+  if(searchOpen&&!q)try{
+    const id=localStorage.getItem('realm.lastPage')
+    recent=data.pages.find(p=>p.id===id&&data.books.some(b=>b.id===p.grimoireId))
+  }catch{/* Optional shortcut */}
+  const [forgotten,setForgotten]=useState('')
+  function searchKeys(e:React.KeyboardEvent<HTMLDivElement>){
+    if(e.nativeEvent.isComposing)return
+    if(!searchOpen){if(e.key==='ArrowDown')setHints(true);return}
+    const rows=Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('.search-results button[data-result]'))
+    if(!rows.length)return
+    const current=rows.indexOf(e.target as HTMLButtonElement)
+    if(e.key==='Enter'&&e.target===searchInput.current){e.preventDefault();rows[0].click()}
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault()
+      const next=current+(e.key==='ArrowDown'?1:-1)
+      if(next===-1)searchInput.current?.focus()
+      else rows[next<0?rows.length-1:next%rows.length].focus()
+    }
+  }
   // Escape repeats «← К шкафам» in a collection; in the hall it only closes the search hints.
   useEscape('library',()=>{
     if(!active)return
@@ -327,32 +366,39 @@ export function CollectionRoom({data,refresh,open,busy,onLink,linkLabel,onTrash,
   const stranded=data.books.filter(b=>b.place.appearance?.form!=='volume'&&!data.shelves.some(s=>s.id===b.place.parent && data.cases.some(c=>c.id===s.place.parent)))
   return <section className="collection-room">
     {!collection&&<nav className="collection-tools" aria-label="Управление библиотекой">
-      <div className="library-search" onFocus={()=>clearTimeout(searchDismiss.current)} onBlur={e=>{
+      <div className="library-search" onKeyDown={searchKeys} onFocus={()=>clearTimeout(searchDismiss.current)} onBlur={e=>{
         if(e.currentTarget.contains(e.relatedTarget))return
         clearTimeout(searchDismiss.current)
         searchDismiss.current=window.setTimeout(()=>setHints(false),120)
       }}>
-        <label><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="8" cy="8" r="5.5"/><path d="m12 12 5.5 5.5"/></svg><input ref={searchInput} aria-label="Поиск по библиотеке" aria-expanded={searchOpen} placeholder="Найти по названиям…" value={query} onFocus={()=>setHints(true)} onChange={e=>{setQuery(e.target.value);setHints(true)}}/></label>
+        <label><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="8" cy="8" r="5.5"/><path d="m12 12 5.5 5.5"/></svg><input type="text" inputMode="search" onClick={()=>setHints(true)} ref={searchInput} aria-label="Поиск по библиотеке" aria-expanded={searchOpen} placeholder="Поиск и список книг" value={query} onFocus={()=>setHints(true)} onChange={e=>{setQuery(e.target.value);setHints(true)}}/></label>
+        {query&&<button className="clear-query" aria-label="Очистить поиск" onClick={()=>{setQuery('');searchInput.current?.focus()}}>×</button>}
         <p className="sr-only" role="status">{searchOpen?(matches.length?`Найдено: ${matches.length}`:'Совпадений нет'):''}</p>
-        {searchOpen&&<div className="search-results">{matches.length?matches.map(p=><button key={p.id} onClick={()=>{setHints(false);void select(p.book,p.id===p.book?undefined:p.id)}}>
-          <span>{p.title.split(highlight).map((part,index)=>index%2?<mark key={index}>{part}</mark>:part)}</span><small>{p.id===p.book?'Книга':'Страница'}</small>
+        {searchOpen&&<div className="search-results">
+          {recent&&recent.id!==forgotten&&<div className="resume-row">
+            <button data-result onClick={()=>{setHints(false);void select(recent!.grimoireId!,recent!.id)}}><span>Продолжить · {recent.title}</span></button>
+            <button aria-label="Убрать из недавних" onClick={()=>{setForgotten(recent!.id);try{localStorage.removeItem('realm.lastPage')}catch{};searchInput.current?.focus()}}>×</button>
+          </div>}
+          {!q&&<h4>Все книги</h4>}
+          {matches.length?matches.map(p=><button data-result key={p.id} onClick={()=>{setHints(false);void select(p.book,p.id===p.book?undefined:p.id)}}>
+          <span>{q?p.title.split(highlight).map((part,index)=>index%2?<mark key={index}>{part}</mark>:part):p.title}<small>{p.detail}</small></span><small>{p.id===p.book?'Книга':'Страница'}</small>
         </button>):<p aria-hidden="true">Совпадений нет</p>}</div>}
       </div>
       <button onClick={()=>add('case',null)}>＋ Шкаф</button><button className="primary" disabled={!shelvesInOrder.length||busy} onClick={()=>{
         const shelf=shelvesInOrder.find(s=>s.id===lastShelf.current)??shelvesInOrder[0]
         if(shelf)add('book',shelf.id)
-      }}>＋ Запись</button>
-      <button className="link-indicator" title={linkLabel} aria-label="Астральная связь" onClick={onLink}>✧ <span>{linkLabel}</span></button>
-      <button className="library-trash" onClick={onTrash} aria-label={data.trash.length?`Корзина: ${data.trash.length} записей`:'Корзина пуста'}>
+      }} aria-label="＋ Запись">{shelvesInOrder.length&&!data.books.length?'＋ Первая запись':'＋ Запись'}</button>
+      <button className="link-indicator" title={linkLabel} aria-label="Астральная связь" onClick={onLink}>⇅ <span>{linkLabel}</span><small>Синхр.</small></button>
+      <button className="library-trash" onClick={onTrash} aria-label={trashCount?`Корзина: ${trashCount} объектов`:'Корзина пуста'}>
         <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.25"><path d="M2.5 4h11M6 4V2h4v2M4 4l.75 10h6.5L12 4M7 6.5v5m2-5v5"/></svg>
-        <span aria-hidden="true">{data.trash.length}</span>
+        <span aria-hidden="true">{trashCount}</span>
       </button>
     </nav>}
     {undo&&<div className="move-notice" role="status">Перемещено · {label(undo.subject)} <button onClick={()=>void revert()}>Отменить</button></div>}
     {collection&&<><header className="collection-tools"><button onClick={()=>setGroupId('')}>← К шкафам</button><h3>{collection.title}</h3><button onClick={()=>add('book',collection.id,true)}>＋ Том</button>{more({kind:'book',item:collection})}</header>
       <div className="volume-room">{collection.place.appearance?.description&&<p>{collection.place.appearance.description}</p>}<div className="volume-grid">{ordered(data.books,collection.id).map(v=><article key={v.id} style={{borderColor:collection.place.appearance?.trim}}>
-        <button className="volume-cover" onClick={()=>void select(v.id)} onContextMenu={e=>contextMenu({kind:'book',item:v},e)}><Binding a={v.place.appearance??defaults} collection={collection.place.appearance} title={v.title} cover/><small>Том {v.place.volumeNumber}</small><strong>{v.title}</strong></button>{more({kind:'book',item:v})}</article>)}</div></div></>}
-    {!collection&&!rankedCases.length&&<div className="empty-room"><div><Crest/><h3>Ваш первый книжный шкаф</h3><p>Дайте ему имя, затем поставьте на полку первую запись.</p><button className="primary" onClick={()=>add('case',null)}>Создать шкаф</button></div></div>}
+        <button className="volume-cover" data-id={v.id} onClick={()=>void select(v.id)} onContextMenu={e=>contextMenu({kind:'book',item:v},e)}><Binding a={v.place.appearance??defaults} collection={collection.place.appearance} title={v.title} cover/><small>Том {v.place.volumeNumber}</small><strong>{v.title}</strong></button>{more({kind:'book',item:v})}</article>)}</div></div></>}
+    {!collection&&!rankedCases.length&&<div className="empty-room"><div><Crest/><h3>Ваш первый книжный шкаф</h3><p>Дайте ему имя, затем поставьте на полку первую запись.</p>{!('__TAURI_INTERNALS__' in window)&&<p className="local-note">Книги хранятся в этом браузере. Очистка данных сайта удалит местную копию.</p>}<button className="primary" onClick={()=>add('case',null)}>Создать шкаф</button></div></div>}
     {!collection&&showRibbon&&<nav className="case-ribbon" aria-label="Шкафы" ref={ribbon}>{rankedCases.map(c=><button key={c.id} aria-label={'Шкаф '+c.title} title={c.title} aria-current={currentCase===c.id?'location':undefined} onClick={()=>{
       gallery.current?.querySelector(`[data-case="${CSS.escape(c.id)}"]`)?.scrollIntoView({block:'start',behavior:reduced?'instant':'smooth'})
     }}>{c.title}</button>)}</nav>}
@@ -414,6 +460,9 @@ export function CollectionRoom({data,refresh,open,busy,onLink,linkLabel,onTrash,
       <button onClick={()=>action(menu)}>{menu.kind==='book'?(bookMenu==='volumes'?'Оформление собрания':bookMenu==='volume'?'Оформление тома':'Оформление книги'):menu.kind==='shelf'?(menu.item.title?'Изменить название':'Добавить название'):'Название и оформление'}</button>
       </div>
       <div className="menu-group"><button onClick={()=>action(menu,'move')}>Переместить</button></div>
+      {menu.kind==='book'&&bookMenu!=='volumes'&&<div className="menu-group menu-danger">
+        <button onClick={()=>{setMenu(null);setUndo(null);removeBook(menu.item)}}>Удалить книгу…</button>
+      </div>}
       {menu.kind!=='book'&&<div className="menu-group menu-danger">
         {menu.kind==='shelf'&&menu.item.title&&<button onClick={()=>action(menu,'clearTitle')}>Удалить название</button>}
         <button onClick={()=>action(menu,'delete')}>Удалить</button>

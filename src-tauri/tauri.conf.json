@@ -19,7 +19,7 @@
         "height": 720,
         "minWidth": 720,
         "minHeight": 540,
-        "preventOverflow": true,
+        "preventOverflow": { "width": 24, "height": 24 },
         "center": true
       }
     ],

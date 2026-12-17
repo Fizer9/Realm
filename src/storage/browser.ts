@@ -100,7 +100,8 @@ async function operate(transaction:IDBTransaction,op:string,args:Record<string,u
       const items=catalog[group], old=items.find(i=>i.id===id)
       if(id && (!old || old.etag!==args.etag))throw Error('Предмет был изменён')
       if(args.remove){
-        if([...catalog.shelves,...catalog.books].some(i=>i.place.parent===id))throw Error('Сначала переместите содержимое в другое место')
+        if(group==='books')throw Error('Используйте корзину для книг')
+        if([...catalog.shelves,...catalog.books].some(i=>!i.place.trashedPages&&i.place.parent===id))throw Error('Сначала переместите содержимое в другое место')
         catalog[group]=items.filter(i=>i.id!==id)
         saveCatalog()
         return null
@@ -124,10 +125,13 @@ async function operate(transaction:IDBTransaction,op:string,args:Record<string,u
       return item
     }
     case 'newPage':{
+      const owner=catalog.books.find(b=>b.id===args.book)
+      if(!owner||owner.place.trashedPages||owner.place.appearance?.form==='volumes')throw Error('Выберите доступную книгу')
+      const body=String(args.body??''),words=wordsIn(body)
       const now=new Date().toISOString()
-      const meta:Meta={id:crypto.randomUUID(),title,grimoireId:String(args.book),parentId:args.parent?String(args.parent):undefined,revision:1,createdAt:now,updatedAt:now,words:0}
+      const meta:Meta={id:crypto.randomUUID(),title,grimoireId:String(args.book),parentId:args.parent?String(args.parent):undefined,revision:1,createdAt:now,updatedAt:now,words}
       catalog.pages.push(meta)
-      pages.add({meta,body:'',etag:crypto.randomUUID(),words:0},meta.id)
+      pages.add({meta,body,etag:crypto.randomUUID(),words},meta.id)
       saveCatalog()
       return meta
     }

@@ -5,7 +5,7 @@ import type { Item } from './collection'
 export type Meta = {id:string; title:string; revision:number; updatedAt:string; grimoireId?:string; etag?:string;words?:number;links?:string[];parentId?:string;createdAt?:string;tags?:string[]}
 export type Credentials = {repo:string;token:string;encrypted:boolean;key:string}
 export type Entry = {meta:Meta; body:string; etag:string;words:number}
-export type Catalog = {cases:Item[];shelves:Item[];books:Item[];pages:Meta[];trash:Meta[];root:string}
+export type Catalog = {discarded?:Item[];changedInTrash?:string[];cases:Item[];shelves:Item[];books:Item[];pages:Meta[];trash:Meta[];root:string}
 export type LinkStatus = {repo:string;bound:boolean;encrypted:boolean;pending:number;lastSuccess:string|null;conflicts:string[];root:string}
 export async function library<T>(op:string,args:Record<string,unknown>={}):Promise<T>{
   const result=desktop()
@@ -14,6 +14,7 @@ export async function library<T>(op:string,args:Record<string,unknown>={}):Promi
   if(['furniture','newPage','save','toggleLink','delete','undelete','attach','resolve'].includes(op)){
     window.dispatchEvent(new Event('realm-library-change'))
   }
+  if(op==='list')return visibleCatalog(result as Catalog) as T
   return result as T
 }
 export const problem = (e:unknown) => e instanceof Error ? e.message : String(e)
@@ -28,3 +29,18 @@ export async function importPng(file:File) {
   return library<string>('attach',{data})
 }
 
+
+// Keep the page files in sync while the parent is in Trash. Only the UI
+// projection hides them. Compare revisions so offline edits remain visible.
+export function visibleCatalog(c:Catalog):Catalog{
+  const discarded=c.books.filter(b=>b.place.trashedPages)
+  if(!discarded.length)return c
+  const hidden=new Set(discarded.map(b=>b.id))
+  const changedInTrash=discarded.filter(b=>{
+    const revisions=b.place.trashedPages!
+    const pages=c.pages.filter(p=>p.grimoireId===b.id)
+    return pages.length!==Object.keys(revisions).length || pages.some(p=>revisions[p.id]!==p.revision)
+  }).map(b=>b.id)
+  return {...c,discarded,changedInTrash,books:c.books.filter(b=>!hidden.has(b.id)),
+    pages:c.pages.filter(p=>!hidden.has(p.grimoireId??'')),trash:c.trash.filter(p=>!hidden.has(p.grimoireId??''))}
+}

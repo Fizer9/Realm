@@ -23,7 +23,7 @@
 .update-notice button { min-height: 44px; color: var(--ink) }
 .update-notice button:first-of-type { background: var(--brass-lit); color: var(--surface-0) }
 
-@media (max-width: 660px), (pointer: coarse) and (max-height: 540px) {
+@media (max-width: 900px), (pointer: coarse) and (max-height: 540px) {
   .app {
     grid-template-columns: minmax(0, 1fr);
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
@@ -128,11 +128,25 @@
   .hotspot { flex-basis: 44px; padding-block: 2px; font-size: 16px }
 }
 
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 540px), (min-width: 661px) and (max-width: 900px) and (orientation: landscape) {
   .scene-title { display: none }
   .hall-frame { max-width: none; display: grid; grid-template-columns: 48% 1fr; padding-bottom: 0 }
   .camera { grid-row: 1 / 6; align-self: center }
   .hotspot { min-height: 45px; padding-block: 2px }
   .hotspot small { display: none }
   .dock button { flex-direction: row; gap: 6px; min-height: 42px }
+}
+
+@media (min-width:661px) and (max-width:900px) {
+  .hall-frame{max-width:640px}
+  .hotspot{min-height:52px}
+  .scene-title h1{font-size:34px}
+}
+@media (min-width:661px) and (max-width:900px) and (orientation:landscape) {
+  .hall-frame{max-width:none;align-content:center}
+  .hotspot{min-height:54px;margin-top:0}
+}
+@media (min-width:901px) {
+  .hotspot[data-destination=mastery]{left:63% !important}
+  .hotspot[data-destination=forge]{left:83% !important}
 }
