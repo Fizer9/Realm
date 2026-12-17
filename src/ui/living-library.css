@@ -470,6 +470,7 @@
 
 .shelf-book,.drag-grip{touch-action:none;user-select:none;cursor:grab}.shelf-book:active,.drag-grip:active{cursor:grabbing}
 .drag-ghost{position:fixed;z-index:90;pointer-events:none;display:flex;filter:drop-shadow(4px 7px 4px #0009);transform:rotate(-4deg);color:#f4e6d2}
+.drag-ghost[data-touch=true]{transform:translate(-50%,calc(-100% - 24px)) rotate(-4deg);width:max-content;max-width:90vw;overflow:hidden}
 .drag-ghost[data-invalid]{opacity:.45;filter:grayscale(1) drop-shadow(4px 7px 4px #0009)}
 .drag-ghost[data-invalid]::after{content:'⊘';align-self:flex-start;margin-left:6px;font:20px/1 system-ui,sans-serif}
 .move-notice{position:absolute;right:16px;bottom:16px;z-index:6;display:flex;align-items:center;gap:10px;max-width:min(460px,calc(100% - 32px));padding:8px 8px 8px 18px;background:var(--surface-2);color:#eee5ce;border:1px solid var(--brass);border-radius:6px;box-shadow:0 8px 24px #000a}
@@ -512,7 +513,7 @@
 .shelf-slot > .item-more { display: none }
 
 @media (max-width: 660px), (any-pointer: coarse) {
-  .stored-library .shelf-book { touch-action: auto; min-width: 44px; box-shadow: none }
+  .stored-library .shelf-book { touch-action: auto; -webkit-touch-callout: none; -webkit-user-select: none; min-width: 44px; box-shadow: none }
   .shelf-slot { flex-direction: column; align-items: center; gap: 4px }
   .shelf-slot > .item-more {
     position: static;

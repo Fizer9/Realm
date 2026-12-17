@@ -1,6 +1,86 @@
 import { test, expect } from './fixture'
+import type { Locator, Page } from '@playwright/test'
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+async function touchLibrary(page:Page) {
+  await page.goto('/')
+  await page.locator('[data-destination=library]').tap()
+  const create = async (title:string, book=false) => {
+    const dialog=page.getByRole('dialog')
+    await dialog.getByLabel('Название', {exact:true}).fill(title)
+    if(book)await dialog.getByLabel('Сразу открыть запись').uncheck()
+    await dialog.getByRole('button', {name:'Создать',exact:true}).tap()
+    await expect(dialog).toBeHidden()
+  }
+  await page.getByRole('button', {name:'Создать шкаф'}).tap()
+  await create('Путешествия')
+  for(const title of ['Север','Юг']){
+    await page.getByRole('button', {name:'＋ Запись'}).tap()
+    await create(title,true)
+  }
+  const client=await page.context().newCDPSession(page)
+  // Use browser touch input so native scrolling can cancel a pending drag.
+  async function touch(type:'touchStart'|'touchMove'|'touchEnd'|'touchCancel', el?:Locator, x=.5, y=.5){
+    const r=await el?.boundingBox()
+    await client.send('Input.dispatchTouchEvent',{type,touchPoints:r?[{x:r.x+r.width*x,y:r.y+r.height*y}]:[]})
+  }
+  const ghost=page.locator('.drag-ghost')
+  async function hold(book:Locator){
+    await book.scrollIntoViewIfNeeded()
+    await touch('touchStart',book)
+    await expect(ghost).toBeVisible()
+  }
+  return {touch,hold,ghost,rows:page.locator('.shelf-drop'),books:page.locator('.shelf-book')}
+}
+
+test('удержание корешка, порядок книг, отмена и перенос между полками', async ({page})=>{
+  const {touch,hold,ghost,rows,books}=await touchLibrary(page)
+  await hold(books.first())
+  await touch('touchEnd')
+  await expect(ghost).toBeHidden()
+  await expect(page.locator('.reader,.move-notice,dialog[open]')).toHaveCount(0)
+  await hold(books.last())
+  await touch('touchMove',books.first(),.2)
+  await expect(rows.first()).toHaveAttribute('data-target','true')
+  await touch('touchEnd')
+  await expect(books.first()).toHaveAccessibleName('Юг')
+  await page.getByRole('button',{name:'Отменить',exact:true}).tap()
+  await expect(books.first()).toHaveAccessibleName('Север')
+  await hold(books.first())
+  await touch('touchMove',rows.last())
+  await expect(rows.last()).toHaveAttribute('data-target','true')
+  await touch('touchEnd')
+  await expect(ghost).toBeHidden()
+  await expect(rows.last().locator('.shelf-book')).toHaveAccessibleName('Север')
+  await page.reload()
+  await expect(rows.last().locator('.shelf-book')).toHaveAccessibleName('Север')
+  await books.first().tap()
+  await expect(page.locator('.reader')).toBeVisible()
+})
+
+test('прокрутка с корешка, автопрокрутка при переносе и отмена касания', async ({page})=>{
+  const {touch,hold,ghost,rows,books}=await touchLibrary(page)
+  await page.setViewportSize({width:320,height:480})
+  const gallery=page.locator('.case-gallery')
+  await books.first().scrollIntoViewIfNeeded()
+  const scroll=()=>gallery.evaluate(el=>el.scrollTop)
+  const start=await scroll()
+  await touch('touchStart',books.first())
+  await touch('touchMove',gallery,.2,.05)
+  await expect.poll(scroll).toBeGreaterThan(start)
+  await touch('touchEnd')
+  await expect(ghost).toBeHidden()
+  await gallery.evaluate(el=>el.scrollTop=0)
+  await hold(books.first())
+  const before=await scroll()
+  await touch('touchMove',gallery,.5,.96)
+  await expect.poll(scroll).toBeGreaterThan(before+30)
+  await touch('touchCancel')
+  await expect(ghost).toBeHidden()
+  await expect(rows.first().locator('.shelf-book')).toHaveCount(2)
+  await expect(page.locator('.reader,.move-notice,dialog[open]')).toHaveCount(0)
+})
 
 test('сенсорное меню и сохранение библиотеки после перезагрузки', async ({ page }) => {
   await page.goto('/')

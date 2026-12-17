@@ -1,4 +1,4 @@
-import {useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState,type Ref,type MouseEvent as ReactMouseEvent,type PointerEvent as ReactPointerEvent} from 'react'
+import {useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState,type Ref,type MouseEvent as ReactMouseEvent} from 'react'
 import {createPortal} from 'react-dom'
 import {motion} from 'motion/react'
 import {library,type Catalog,type Meta} from '../storage/client'
@@ -8,9 +8,8 @@ import {between,defaults,forms,ordered,shelfLabel,width,type Item,type Kind} fro
 import {locationOf} from './Trash'
 import {Binding,Crest} from './Binding'
 import {LibraryDialog,ObjectDialog,type Change,type DialogAnchor,type DialogState} from './LibraryDialog'
+import {useCollectionDrag,zone,type Subject,type Target} from './useCollectionDrag'
 
-type Subject={kind:Kind;item:Item;spineWidth?:number}
-type Target={parent:string|null;before:string}
 const group={case:'cases',shelf:'shelves',book:'books'} as const
 const spineAction='Щёлкните, чтобы открыть · потяните, чтобы переставить'
 type SpineHint={anchor:HTMLButtonElement;title:string;description:string;details:string[]}
@@ -119,14 +118,10 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
   const [query,setQuery]=useState(''),[hints,setHints]=useState(false)
   const searchInput=useRef<HTMLInputElement>(null)
   const searchDismiss=useRef<number>(undefined)
-  const [drag,setDrag]=useState<Subject|null>(null),[target,setTarget]=useState<Target|null>(null)
   const collection=data.books.find(b=>b.id===groupId&&b.place.appearance?.form==='volumes')
   const [undo,setUndo]=useState<{subject:Subject;before:Item['place'];etag:string}|null>(null)
-  const [point,setPoint]=useState({x:0,y:0})
   const spineHints=useRef<SpineHints>(null)
   const lastShelf=useRef<string|null>(null)
-  const gesture=useRef<{subject:Subject;x:number;y:number;pointer:number;active:boolean}|null>(null)
-  const suppressClick=useRef(false)
   const [opening,setOpening]=useState(''),reduced=useReducedMotion(),lock=useRef(false)
   const gallery=useRef<HTMLDivElement>(null)
   const backdrop=useRef<HTMLDivElement>(null)
@@ -179,11 +174,7 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
   },[showRibbon,data.cases,collection])
   function add(kind:Kind,parent:string|null,volume=false){createIds.current=Array.from({length:4},()=>crypto.randomUUID());setMenu(null);setDialog({kind,parent,volume})}
   function action(s:Subject,mode?:DialogState['mode']){setMenu(null);setDialog({...s,parent:s.item.place.parent,mode})}
-  function finish(){gesture.current=null;setDrag(null);setTarget(null)}
-  useEffect(()=>{
-    const cancel=(e:KeyboardEvent)=>{if(e.key==='Escape'&&gesture.current){e.preventDefault();e.stopImmediatePropagation();suppressClick.current=true;finish()}}
-    window.addEventListener('keydown',cancel,true);return ()=>window.removeEventListener('keydown',cancel,true)
-  },[])
+  const {drag,target,point,dragHandle,suppressClick,holdingBook}=useCollectionDrag(gallery,active&&!collection,lock,move)
   useEffect(()=>()=>clearTimeout(searchDismiss.current),[])
   useEffect(()=>{
     if(!undo)return
@@ -208,54 +199,6 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
       setUndo({subject,before:item.place,etag:saved.etag})
       await refresh()
     }catch(e){onError(String(e));await refresh().catch(()=>{})}finally{lock.current=false}
-  }
-  function destination(kind:Kind,x:number,y:number):Target|null{
-    const hit=document.elementFromPoint(x,y)
-    const zone=hit?.closest<HTMLElement>('[data-zone="'+kind+'"]')
-    if(!zone)return kind==='case'&&hit?.closest('.case-gallery')?{parent:null,before:''}:null
-    const parent=zone.dataset.parent||null
-    const id=zone.dataset.before
-    if(!id)return {parent,before:''}
-    const rect=zone.getBoundingClientRect()
-    const second=kind==='shelf'?y>rect.top+rect.height/2:x>rect.left+rect.width/2
-    return {parent,before:second?(zone.dataset.next??''):id}
-  }
-  function zone(kind:Kind,parent:string|null,before='',next=''){
-    return {'data-zone':kind,'data-parent':parent??'','data-before':before,'data-next':next}
-  }
-  function dragHandle(subject:Subject){
-    return {
-      onPointerDown:(e:ReactPointerEvent<HTMLElement>)=>{
-        if(e.button!==0||!e.isPrimary||lock.current)return
-        suppressClick.current=false
-        if(e.pointerType==='touch' && subject.kind==='book')return
-        gesture.current={subject:{...subject,spineWidth:e.currentTarget.getBoundingClientRect().width},x:e.clientX,y:e.clientY,pointer:e.pointerId,active:false}
-        e.currentTarget.setPointerCapture(e.pointerId)
-      },
-      onPointerMove:(e:ReactPointerEvent<HTMLElement>)=>{
-        const g=gesture.current
-        if(!g||g.pointer!==e.pointerId)return
-        if(!g.active){
-          if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<7)return
-          g.active=true;suppressClick.current=true;setDrag(g.subject)
-        }
-        const hit=document.elementFromPoint(e.clientX,e.clientY)
-        const row=hit?.closest('.shelf-space'),gallery=hit?.closest('.case-gallery')
-        if(row){const r=row.getBoundingClientRect();if(e.clientX>r.right-24)row.scrollLeft+=16;else if(e.clientX<r.left+24)row.scrollLeft-=16}
-        if(gallery){const r=gallery.getBoundingClientRect();if(e.clientY>r.bottom-30)gallery.scrollTop+=22;else if(e.clientY<r.top+30)gallery.scrollTop-=22}
-        setPoint({x:e.clientX,y:e.clientY})
-        setTarget(destination(g.subject.kind,e.clientX,e.clientY))
-      },
-      onPointerUp:(e:ReactPointerEvent<HTMLElement>)=>{
-        const g=gesture.current
-        if(!g||g.pointer!==e.pointerId)return
-        const t=g.active&&destination(g.subject.kind,e.clientX,e.clientY)
-        finish()
-        if(t)void move(g.subject,t)
-      },
-      onLostPointerCapture:()=>{if(gesture.current)finish()},
-      onPointerCancel:finish,
-    }
   }
   async function revert(){
     if(!undo||lock.current)return
@@ -307,6 +250,7 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
   const label=(s:Subject)=>s.kind==='shelf'?shelfLabel(s.item,data.shelves):s.item.title
   function contextMenu(subject:Subject,e:ReactMouseEvent<HTMLElement>){
     e.preventDefault()
+    if(holdingBook())return
     const trigger=e.currentTarget.querySelector<HTMLElement>('.item-more')??e.currentTarget
     const point=e.clientX||e.clientY?{x:e.clientX,y:e.clientY}:undefined
     setMenu({subject,anchor:{trigger,point}})
@@ -428,7 +372,7 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
               const details=[form,'Страниц: '+totals.pages,'Слов: '+totals.words]
               const hint=(anchor:HTMLButtonElement)=>({anchor,title:b.title,description:a.description,details})
               return <motion.div className="shelf-slot" key={b.id} layout={reduced||resizing?false:'position'} transition={{duration:reduced?0:.16}} animate={{paddingLeft:here?(drag.spineWidth??width(drag.item.place.appearance??defaults,stats.get(drag.item.id)?.words??0)):0}} {...zone('book',s.id,b.id,books[bi+1]?.id??'')}>
-                <motion.button className="shelf-book" data-id={b.id} aria-label={b.title} aria-description={[...details,a.description,spineAction].filter(Boolean).join('. ')}
+                <motion.button className="shelf-book" data-id={b.id} aria-label={b.title} aria-description={[...details,a.description,spineAction,'На сенсорном экране удерживайте корешок и перетащите книгу.'].filter(Boolean).join('. ')}
                   onPointerEnter={e=>{if(e.pointerType!=='touch'){lastShelf.current=s.id;spineHints.current?.pointer(hint(e.currentTarget))}}}
                   onPointerLeave={()=>spineHints.current?.pointer(null)}
                   onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))spineHints.current?.focus(hint(e.currentTarget))}}
@@ -452,7 +396,7 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
         </div><div className="case-foot"/></section>})}</div>}
     {!!stranded.length&&<aside><h3>Книги без доступной полки</h3>{stranded.map(b=><button key={b.id} onClick={()=>action({kind:'book',item:b},'move')}>{b.title} · Переместить</button>)}</aside>}
     <SpineCard ref={spineHints} hidden={!active||!!(collection||drag||menu||dialog||opening)}/>
-    {drag&&createPortal(<div className="drag-ghost" data-invalid={target?undefined:''} aria-hidden="true" style={{left:point.x+10,top:point.y-30}}>{drag.kind==='book'?(drag.item.place.appearance?.form==='volumes'?ordered(data.books,drag.item.id):[drag.item]).map(v=><Binding key={v.id} a={v.place.appearance??defaults} title={v.title} words={stats.get(v.id)?.words}/>):drag.item.title}</div>,document.body)}
+    {drag&&createPortal(<div className="drag-ghost" data-invalid={target===null?'':undefined} data-touch={drag.touchBook} aria-hidden="true" style={drag.touchBook?{left:point.x,top:point.y}:{left:point.x+10,top:point.y-30}}>{drag.kind==='book'?(drag.item.place.appearance?.form==='volumes'?ordered(data.books,drag.item.id):[drag.item]).map(v=><Binding key={v.id} a={v.place.appearance??defaults} title={v.title} words={stats.get(v.id)?.words}/>):drag.item.title}</div>,document.body)}
     {menuState&&menu&&<LibraryDialog title={label(menu)} anchor={menuState.anchor} onClose={()=>setMenu(null)}><div className="object-menu">
       {menu.kind==='book'&&<button onClick={()=>{void select(menu.item.id);setMenu(null)}}>Открыть</button>}
       <div className="menu-group">
