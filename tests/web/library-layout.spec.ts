@@ -1,7 +1,7 @@
 import {test,expect} from './fixture'
 import type {Page} from '@playwright/test'
-import type {Catalog} from '../../src/storage/client'
-import {defaults,type Item,type Place} from '../../src/storage/collection'
+import type {Catalog} from '../../src/domain/catalog'
+import {defaults,type Item,type Place} from '../../src/domain/collection'
 
 const item=(id:string,title:string,parent:string|null,order:string,place:Partial<Place>={}):Item=>({
   id,title,revision:1,etag:id,place:{parent,order,...place},
@@ -170,7 +170,7 @@ test('узкая галерея, лента шкафов и выдвижное �
   await expect(toc).toBeFocused()
   await expect(reader).toBeVisible()
   await toc.click()
-  await reader.getByLabel('Название страницы').click()
+  await reader.getByLabel('Название записи').click()
   await expect(contents).toHaveCount(0)
 
   for(const [width,height] of [[720,540],[1093,614],[1280,720],[1920,1080]]){
@@ -224,7 +224,7 @@ test('фокус меню шкафа и клавиши навигации по �
   const shelf=page.getByRole('region',{name:'Полевые записки'})
   const snapshot=await shelf.ariaSnapshot()
   expect(snapshot).toMatch(/heading "Полевые записки"[\s\S]*button "Дневник/)
-  await expect(wide).toHaveAccessibleDescription(/Гримуар.*Страниц: 1.*Слов: 4/)
+  await expect(wide).toHaveAccessibleDescription(/Гримуар.*Записей: 1.*Слов: 4/)
   await trigger.focus()
   await page.keyboard.press('Tab')
   await expect(wide).toBeFocused()
@@ -235,5 +235,5 @@ test('фокус меню шкафа и клавиши навигации по �
   await page.keyboard.press('ArrowLeft')
   await expect(wide).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(page.getByLabel('Название страницы')).toHaveValue(catalog.pages[0].title)
+  await expect(page.getByLabel('Название записи')).toHaveValue(catalog.pages[0].title)
 })

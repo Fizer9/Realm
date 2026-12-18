@@ -1,6 +1,7 @@
-import type {Catalog,Entry,Meta} from './client'
-import type {Item,Kind,Place} from './collection'
-import {wordsIn} from './wire'
+import type {Catalog,Entry,Meta} from '../domain/catalog'
+import type {Item,Kind,Place} from '../domain/collection'
+import {checkPageOwner, checkPlacement, existingCreation, groups, removeContainer, splitCollection, togglePageLink} from '../domain/catalog'
+import {directories, utf8, uuid, validatePlace, wordsIn} from './wire'
 
 function openLibrary():Promise<IDBDatabase>{
   return new Promise((resolve,reject)=>{
@@ -67,6 +68,10 @@ export function remember(transaction:IDBTransaction,entry:Entry){
 
 async function operate(transaction:IDBTransaction,op:string,args:Record<string,unknown>){
   const id=String(args.id??''),title=String(args.title??'').trim()
+  if(op==='save'||op==='newPage'||(op==='furniture'&&!args.remove)){
+    const unnamedShelf=op==='furniture'&&args.kind==='shelf'&&!title
+    if(!unnamedShelf && (!title||utf8(String(args.title)).length>1024))throw Error('Введите название длиной до 1024 байт')
+  }
   const images=transaction.objectStore('images')
   if(op==='image')return read<string>(images.get(String(args.src)))
   if(op==='attach'){
@@ -96,27 +101,26 @@ async function operate(transaction:IDBTransaction,op:string,args:Record<string,u
   switch(op){
     case 'list':return catalog
     case 'furniture':{
-      const group=({case:'cases',shelf:'shelves',book:'books'} as const)[args.kind as Kind]
+      const kind=args.kind as Kind
+      const group=groups[kind]
       const items=catalog[group], old=items.find(i=>i.id===id)
       if(id && (!old || old.etag!==args.etag))throw Error('Предмет был изменён')
       if(args.remove){
-        if(group==='books')throw Error('Используйте корзину для книг')
-        if([...catalog.shelves,...catalog.books].some(i=>!i.place.trashedPages&&i.place.parent===id))throw Error('Сначала переместите содержимое в другое место')
-        catalog[group]=items.filter(i=>i.id!==id)
+        catalog[group]=removeContainer(catalog,kind,id)
         saveCatalog()
         return null
       }
       const now=new Date().toISOString()
       const item:Item={...old,id:id||String(args.createId??crypto.randomUUID()),title,revision:(old?.revision??0)+1,
         createdAt:old?.createdAt??now,updatedAt:now,etag:crypto.randomUUID(),place:structuredClone(args.place as Place)}
-      if(!old && items.some(i=>i.id===item.id))return structuredClone(items.find(i=>i.id===item.id))
+      if(!uuid(item.id) || !validatePlace(directories[group],item.place))throw Error('Некорректное размещение')
+      checkPlacement(catalog,kind,item.place,old)
+      const existing=!old && existingCreation(items,item)
+      if(existing)return existing
       if(old && group==='books' && old.place.appearance?.form!=='volumes' && item.place.appearance?.form==='volumes'){
-        const collection={...item,id:crypto.randomUUID()}
+        const {group:collection,volume}=splitCollection(item,crypto.randomUUID(),crypto.randomUUID())
+        items[items.indexOf(old)]=volume
         items.push(collection)
-        old.place={parent:collection.id,order:'8',volumeNumber:1,appearance:{...item.place.appearance,form:'volume'}}
-        old.etag=crypto.randomUUID()
-        old.updatedAt=now
-        old.revision++
         saveCatalog()
         return collection
       }
@@ -125,11 +129,12 @@ async function operate(transaction:IDBTransaction,op:string,args:Record<string,u
       return item
     }
     case 'newPage':{
-      const owner=catalog.books.find(b=>b.id===args.book)
-      if(!owner||owner.place.trashedPages||owner.place.appearance?.form==='volumes')throw Error('Выберите доступную книгу')
+      const book=String(args.book)
+      const parent=typeof args.parent==='string'?args.parent:undefined
+      checkPageOwner(catalog,book,parent)
       const body=String(args.body??''),words=wordsIn(body)
       const now=new Date().toISOString()
-      const meta:Meta={id:crypto.randomUUID(),title,grimoireId:String(args.book),parentId:args.parent?String(args.parent):undefined,revision:1,createdAt:now,updatedAt:now,words}
+      const meta:Meta={id:crypto.randomUUID(),title,grimoireId:book,parentId:parent,revision:1,createdAt:now,updatedAt:now,words}
       catalog.pages.push(meta)
       pages.add({meta,body,etag:crypto.randomUUID(),words},meta.id)
       saveCatalog()
@@ -147,11 +152,9 @@ async function operate(transaction:IDBTransaction,op:string,args:Record<string,u
     }
     case 'toggleLink':{
       const target=String(args.target)
-      const other=catalog.pages.find(page=>page.id===target)
-      if(!entry||!live||!other||entry.etag!==args.etag||entry.meta.grimoireId!==other.grimoireId||target===id)throw Error('Проверьте записи и повторите')
-      const links=entry.meta.links??[]
-      return revise(entry,{...entry.meta,revision:entry.meta.revision+1,updatedAt:new Date().toISOString(),
-        links:links.includes(target)?links.filter(l=>l!==target):[...links,target]})
+      if(!entry||!live||entry.etag!==args.etag)throw Error('Проверьте записи и повторите')
+      const links=togglePageLink(entry.meta,target,catalog.pages)
+      return revise(entry,{...entry.meta,revision:entry.meta.revision+1,updatedAt:new Date().toISOString(),links})
     }
     case 'delete':
       if(!entry||!live||entry.etag!==args.etag)throw Error('Страница была изменена')

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Intensity } from '../effects/particles'
+import {preference,setPreference} from '../system/preferences'
 
 type State = {
   intensity: Intensity
@@ -10,9 +11,6 @@ type State = {
   effects: (intensity: Intensity) => void
   toggleDiagnostics: () => void
   toggleSound: () => void
-}
-function preference(key:string){
-  try{return localStorage.getItem('realm.'+key)}catch{return null}
 }
 const intensity=preference('embers')
 export const useHall = create<State>((set) => ({
@@ -27,11 +25,9 @@ export const useHall = create<State>((set) => ({
 }))
 
 useHall.subscribe((next,prev)=>{
-  try{
-    if(next.reduce!==prev.reduce)localStorage.setItem('realm.reduce',String(next.reduce))
-    if(next.sound!==prev.sound)localStorage.setItem('realm.sound',String(next.sound))
-    if(next.intensity!==prev.intensity)localStorage.setItem('realm.embers',String(next.intensity))
-  }catch{/* Preferences remain active for this session. */}
+  if(next.reduce!==prev.reduce)setPreference('reduce',String(next.reduce))
+  if(next.sound!==prev.sound)setPreference('sound',String(next.sound))
+  if(next.intensity!==prev.intensity)setPreference('embers',String(next.intensity))
 })
 window.addEventListener('storage',e=>{
   if(e.key==='realm.reduce')useHall.setState({reduce:e.newValue==='true'})

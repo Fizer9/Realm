@@ -1,6 +1,6 @@
-import type { Entry, Meta } from './client'
-import { elements, forms, heights, materials, sizes, styles, type Item } from './collection'
-import { parse } from './markdown'
+import type { Entry, Meta } from '../domain/catalog'
+import { elements, forms, heights, materials, sizes, styles, type Item } from '../domain/collection'
+import { parse } from '../formats/markdown'
 import type { JSONContent } from '@tiptap/react'
 
 export type Bytes = Uint8Array<ArrayBuffer>
@@ -72,7 +72,7 @@ export async function unpack(name:string,data:Bytes,key:CryptoKey|null) {
   return {path,bytes}
 }
 
-const uuid=(id:unknown)=>typeof id==='string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)
+export const uuid=(id:unknown)=>typeof id==='string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)
 const validDate=(v:string)=>typeof v==='string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d.*(?:Z|[+-]\d\d:\d\d)$/.test(v) && Number.isFinite(Date.parse(v))
 function metadata(item:Item|Meta) {
   if(!item.updatedAt)throw Error('Отсутствует дата изменения')
@@ -122,22 +122,22 @@ export function wordsIn(body:string) {
   try{source=collect(parse(body))}catch{/* Count the original source. */}
   return source.match(/[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*/gu)?.length??0
 }
-function validatePlace(dir:string,place:Item['place']) {
+export function validatePlace(dir:string,place:Item['place']) {
   if(!place || typeof place.order!=='string' || !/^[0-9a-f]{1,4096}$/.test(place.order) || place.order.endsWith('0'))return false
   const revisions=place.trashedPages
   if(revisions!==undefined && (dir!=='grimoires'||place.appearance?.form==='volumes'||!revisions||
     typeof revisions!=='object'||Array.isArray(revisions)||Object.entries(revisions).some(([id,n])=>!uuid(id)||!Number.isSafeInteger(n)||n<1)))return false
-  if(dir==='bookcases')return place.parent===null && Object.hasOwn(materials,place.theme??'') && (!place.size||Object.hasOwn(sizes,place.size))
+  if(dir==='bookcases')return place.parent===null && materials.includes(place.theme!) && (!place.size||sizes.includes(place.size))
   if(!uuid(place.parent))return false
   if(dir==='shelves')return true
   const a=place.appearance
-  return !!a && Object.hasOwn(forms,a.form) && Object.hasOwn(heights,a.height) && Object.hasOwn(styles,a.style) &&
-    Object.hasOwn(elements,a.element) && ['auto','manual'].includes(a.thickness) &&
+  return !!a && forms.includes(a.form) && heights.includes(a.height) && styles.includes(a.style) &&
+    elements.includes(a.element) && ['auto','manual'].includes(a.thickness) &&
     Number.isInteger(a.manualWidth) && a.manualWidth>=16 && a.manualWidth<=80 &&
     [a.binding,a.trim].every(color=>/^#[0-9a-f]{6}$/i.test(color)) &&
     typeof a.description==='string' && utf8(a.description).length<=8192 &&
     typeof a.symbol==='string' && Array.from(a.symbol).length<=4 &&
-    (a.form==='volume'?Number.isInteger(place.volumeNumber) && (place.volumeNumber??0)>0:place.volumeNumber==null)
+    (a.form==='volume'?Number.isInteger(place.volumeNumber) && (place.volumeNumber??0)>0 && (place.volumeNumber??0)<=4294967295:place.volumeNumber==null)
 }
 
 export type Document = {kind:'manifest'} | {kind:'image';data:string} | {kind:'page';entry:Entry} |

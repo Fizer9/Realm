@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { Camera, useReducedMotion } from './scene/Camera'
+import { useReducedMotion } from './effects/useReducedMotion'
 import { rooms, destinations, type Space } from './navigation/rooms'
 import { useHall } from './navigation/store'
 import { HallArt } from './scene/HallArt'
@@ -52,10 +52,10 @@ export default function App() {
       <button aria-pressed={state.sound} onClick={() => { if (!state.sound) void chime('kindle'); state.toggleSound() }}>♪ Звук</button>
       <button aria-pressed={state.reduce} onClick={state.toggleMotion}>Меньше движения</button>
       <button className="diagnostics-toggle" aria-pressed={state.diagnostics} onClick={state.toggleDiagnostics}>Диагностика</button></div></header>
-    <section className="stage" hidden={!inHall} data-focus="" aria-label="Центральный зал">
-      <div className="hall-frame"><Camera focused={false} origin="50% 50%" reduced={reduced}>
+    <section className="stage" hidden={!inHall} aria-label="Центральный зал">
+      <div className="hall-frame"><div className="camera">
         <HallArt choose={choose}/><Embers intensity={state.intensity} active={active&&inHall} reduced={reduced} report={setRenderer}/>
-      </Camera>
+      </div>
       <HallLabels choose={choose}/></div>
       <div className="scene-title"><span>Личная обитель</span><h1>Величие архимага</h1><p>Башня над облаками</p></div>
       {state.diagnostics && <Diagnostics active={active&&inHall} renderer={renderer}/>}
@@ -64,7 +64,7 @@ export default function App() {
       <Workspace key={key} room={key} active={space===key} inline={key==='library'}>
         {key==='library'?<Suspense fallback={<p>Открывается библиотека…</p>}><StoredLibrary ref={library} report={setUnsaved} target={target} consumed={()=>setTarget('')} active={space==='library'}/></Suspense>:
           key==='companion'?<CompanionSpace/>:
-          <RoomStudy room={key} libraryRef={library} active={space===key} open={id=>{setTarget(id);choose('library')}} value={key==='observatory'?'':drafts[key]} update={value=>setDrafts(s=>({...s,[key]:value}))}/>}
+          <RoomStudy room={key} active={space===key} open={id=>{setTarget(id);choose('library')}} value={key==='observatory'?'':drafts[key]} update={value=>setDrafts(s=>({...s,[key]:value}))}/>}
       </Workspace>)}
     <nav className="dock" aria-label="Пространства">{(['hall',...destinations] as const).map(key=>
       <button key={key} data-space-link={key} aria-current={space===key?'page':undefined} onClick={()=>choose(key)}>

@@ -1,5 +1,22 @@
+export const desktop = () => '__TAURI_INTERNALS__' in window
+
+export function onOpenHall(open:()=>void) {
+  if (!desktop()) return null
+  return import('@tauri-apps/api/event').then(({listen}) => listen('realm-open-hall',open))
+}
+
+export async function guardWindowClose(unsaved:()=>boolean, save:()=>Promise<boolean>) {
+  const {getCurrentWindow} = await import('@tauri-apps/api/window')
+  const handle = getCurrentWindow()
+  return handle.onCloseRequested(async event => {
+    if (!unsaved()) return
+    event.preventDefault()
+    if (await save()) await handle.destroy()
+  })
+}
+
 export async function openCompanion() {
-  if (!('__TAURI_INTERNALS__' in window)) throw new Error('Спутник открывается в Windows-приложении Realms of Mastery.')
+  if (!desktop()) throw new Error('Спутник открывается в Windows-приложении Realms of Mastery.')
   const { invoke } = await import('@tauri-apps/api/core')
   await invoke('open_companion')
 }

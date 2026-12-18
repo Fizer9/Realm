@@ -39,10 +39,10 @@ test('редактирование кириллицы, оформление и �
   await page.getByRole('button',{name:'Создать шкаф',exact:true}).click()
   await page.getByLabel('Название',{exact:true}).fill('Познание')
   await page.getByRole('button',{name:'Создать',exact:true}).click()
-  await page.getByRole('button',{name:'＋ Запись'}).click()
+  await page.getByRole('button',{name:'＋ Книга'}).click()
   await page.getByLabel('Название',{exact:true}).fill('Практика')
   await page.getByRole('button',{name:'Создать',exact:true}).click()
-  const editor = page.getByRole('textbox', { name: 'Страница гримуара' })
+  const editor = page.getByRole('textbox', { name: 'Текст редактора' })
   await editor.fill('Звёздная запись')
   await editor.press('Control+a')
   for (const name of ['Жирный','Курсив','Подчёркивание','Цветовое выделение','Заголовок']) {

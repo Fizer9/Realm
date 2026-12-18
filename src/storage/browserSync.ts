@@ -1,6 +1,7 @@
 import {catalogIn,read,remember,transact} from './browser'
 import {github} from './github'
-import type {Catalog,Credentials,Entry,LinkStatus} from './client'
+import type {Catalog,Entry} from '../domain/catalog'
+import type {Credentials,LinkStatus} from '../application/ports'
 import {
   decode,digest,directories,encodeItem,encodePage,fromBase64,manifest,pack,pagePath,
   protection,toBase64,unpack,wire,wordsIn,type Bytes,type Document,

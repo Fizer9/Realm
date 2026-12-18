@@ -41,6 +41,36 @@ fn remove(s: &Store, p: &str) {
     let e = s.load(p).unwrap();
     run(s, "delete", &json!({"id":p,"etag":e["etag"]})).unwrap();
 }
+
+#[test]
+fn shared_page_contract() {
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("../../tests/page-contract.json")).unwrap();
+    let temp = Sandbox::new();
+    let store = temp.open();
+    let (book, source) = setup(&store);
+    let (_, foreign) = setup(&store);
+    let same = store.create("Same", Some(book.clone())).unwrap().id();
+    let deleted = store.create("Deleted", Some(book.clone())).unwrap().id();
+    remove(&store, &deleted);
+    let targets = json!({
+        "sameBook":same, "otherBook":foreign, "deleted":deleted, "missing":new_id(), "self":source
+    });
+    for case in cases {
+        let target = &targets[case["target"].as_str().unwrap()];
+        let args = json!({"book":book, "title":"Child", "parent":target});
+        let child = run(&store, "newPage", &args);
+        assert_eq!(child.is_ok(), case["parent"], "{case}");
+        if let Ok(page) = child {
+            assert_eq!(page["parentId"], *target);
+        }
+        let entry = store.load(&source).unwrap();
+        let link = json!({"id":source, "etag":entry["etag"], "target":target});
+        let linked = run(&store, "toggleLink", &link);
+        assert_eq!(linked.is_ok(), case["link"], "{case}");
+    }
+}
+
 #[test]
 fn restart_rename_history_trash_attachment_and_stale_write() {
     let temp = Sandbox::new();

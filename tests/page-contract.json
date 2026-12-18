@@ -1,0 +1,7 @@
+[
+  {"target":"sameBook", "parent":true,  "link":true},
+  {"target":"otherBook","parent":false, "link":false},
+  {"target":"deleted",  "parent":false, "link":false},
+  {"target":"missing",  "parent":false, "link":false},
+  {"target":"self",     "parent":true,  "link":false}
+]

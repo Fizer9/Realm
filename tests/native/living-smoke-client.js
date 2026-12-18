@@ -22,7 +22,7 @@
     await wait(()=>visible('.collection-room').length,'шкафы')
     if(!start.books.some(b=>b.title===testBook)){
       await button('Создать шкаф');await fill('Название','Тестовый атлас');await button('Создать')
-      await button('＋ Запись');await fill('Название',testBook);await button('Создать')
+      await button('＋ Книга');await fill('Название',testBook);await button('Создать')
       const editor=await wait(()=>visible('[contenteditable=true]')[0],'редактор')
       editor.focus();document.execCommand('insertText',false,text)
       document.execCommand('selectAll',false);await button('Жирный')

@@ -1,33 +1,36 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Highlight from '@tiptap/extension-highlight'
 import type { JSONContent } from '@tiptap/react'
-import { Attachment, Ink } from '../storage/editorExtensions'
-import { importPng, problem } from '../storage/client'
+import { Attachment, Ink } from './editorExtensions'
+import {useLibrary,problem,importPng} from './library'
 import { escapeLayers, useEscape } from '../navigation/useSpaces'
 
-const initial = '<h2>Проверка Moodle API</h2><p>Какие знания стоит сохранить после сегодняшней работы?</p><ul><li>Записать наблюдение о Moodle API.</li></ul>'
-const extensions=[StarterKit.configure({code:false,codeBlock:false,link:{openOnClick:false,autolink:false}}),
-  Highlight.configure({multicolor:true}),Ink,Attachment]
+function useExtensions(){
+  const {image}=useLibrary()
+  return useMemo(()=>[StarterKit.configure({code:false,codeBlock:false,link:{openOnClick:false,autolink:false}}),
+  Highlight.configure({multicolor:true}),Ink,Attachment(image)],[image])
+}
 
 export function GrimoirePreview({content}:{content:JSONContent}){
-  const editor=useEditor({extensions,content,editable:false,editorProps:{attributes:{lang:'ru'}}})
+  const editor=useEditor({extensions:useExtensions(),content,editable:false,editorProps:{attributes:{lang:'ru'}}})
   return <EditorContent editor={editor}/>
 }
 
-export function Grimoire({ draft, save, stored=false }: { draft: JSONContent | null; save: (value: JSONContent) => void; stored?:boolean }) {
+export function Grimoire({ draft, save }: { draft: JSONContent; save: (value: JSONContent) => void }) {
+  const library=useLibrary()
   const [expanded,setExpanded]=useState(false)
   const [url, setUrl] = useState<string | null>(null)
   const [error, setError] = useState('')
   const editor = useEditor({
-    extensions,
-    content: draft ?? initial,
+    extensions:useExtensions(),
+    content: draft,
     shouldRerenderOnTransaction: true,
-    editorProps: { attributes: { 'aria-label': 'Страница гримуара', role: 'textbox', 'aria-multiline': 'true', lang: 'ru' } },
+    editorProps: { attributes: { 'aria-label': 'Текст редактора', role: 'textbox', 'aria-multiline': 'true', lang: 'ru' } },
     onUpdate: ({ editor }) => save(editor.getJSON()),
   })
-  useEscape(stored?'library':null,()=>{
+  useEscape('library',()=>{
     if(url===null)return
     setError('');setUrl(null);editor?.commands.focus()
     return true
@@ -49,16 +52,13 @@ export function Grimoire({ draft, save, stored=false }: { draft: JSONContent | n
     ['Повторить', '↷', undefined, () => chain().redo().run(), !editor.can().redo()],
   ]
   return <div className="book-page">
-    {!stored && <div className="book-heading"><span className="book-seal">❧</span><div><small>Демонстрационный гримуар</small><h3>Искусство интеграций</h3></div></div>}
     <div className="toolbar" data-expanded={expanded} role="group" aria-label="Форматирование">{commands.map(([name, glyph, pressed, run, disabled, shortcut]) =>
       <button key={name} data-main={['Жирный','Курсив','Заголовок','Маркированный список','Отменить'].includes(name)} title={shortcut?`${name} (${shortcut})`:name} aria-label={name} aria-pressed={pressed} disabled={disabled}
         onMouseDown={e => e.preventDefault()} onClick={run}>{glyph}</button>)}
-    {stored && <>
       <label className="tool-icon" title="Цвет текста">А<input aria-label="Цвет текста" type="color" defaultValue="#467499" onChange={e=>chain().setMark('ink',{color:e.target.value}).run()}/></label>
       <label className="tool-icon" title="Цвет выделения">▧<input aria-label="Цвет выделения" type="color" defaultValue="#f5c47e" onChange={e=>chain().setHighlight({color:e.target.value}).run()}/></label>
       <label className="tool-icon" title="Вставить PNG">▣<input aria-label="Вставить PNG" type="file" accept="image/png" onChange={async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return
-        try {const src=await importPng(file);if(!editor.isDestroyed)chain().insertContent({type:'image',attrs:{src,alt:file.name}}).run()}catch(err){setError(problem(err))}}}/></label>
-    </>}
+        try {const src=await importPng(file,library);if(!editor.isDestroyed)chain().insertContent({type:'image',attrs:{src,alt:file.name}}).run()}catch(err){setError(problem(err))}}}/></label>
     <button className="more-format" type="button" aria-expanded={expanded} onMouseDown={e=>e.preventDefault()} onClick={()=>setExpanded(!expanded)}>{expanded?'Скрыть':'Ещё'}</button></div>
     {url !== null && <form className="link-form" onSubmit={e => {
       e.preventDefault()
@@ -75,6 +75,5 @@ export function Grimoire({ draft, save, stored=false }: { draft: JSONContent | n
       <button>Применить</button><button type="button" onClick={() => setUrl(null)}>Отмена</button>{error && <span role="alert">{error}</span>}</form>}
     {error && url===null && <p role="alert">{error}</p>}
     <EditorContent editor={editor}/>
-    {!stored && <small className="session-note">Предпросмотр в браузере. Записи доступны до закрытия страницы.</small>}
   </div>
 }

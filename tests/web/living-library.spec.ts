@@ -1,7 +1,7 @@
 import {test,expect} from './fixture'
 import type {Page} from '@playwright/test'
 import {mkdir} from 'node:fs/promises'
-import {defaults} from '../../src/storage/collection'
+import {defaults} from '../../src/domain/collection'
 
 const capture=process.env.REALM_CAPTURE_LIBRARY==='1'
 async function shot(page:Page,name:string){
@@ -11,7 +11,7 @@ async function shot(page:Page,name:string){
   await page.screenshot({path:'docs/living-library/'+name+'.png',animations:'disabled'})
 }
 async function cabinet(page:Page,title:string,material='walnut'){
-  await page.getByRole('button',{name:'＋ Шкаф',exact:true}).click()
+  await page.getByRole('button',{name:/^(Создать шкаф|＋ Шкаф)$/}).click()
   const dlg=page.getByRole('dialog',{name:'Новый шкаф'})
   await dlg.getByLabel('Название',{exact:true}).fill(title)
   await dlg.getByLabel('Материал').selectOption(material)
@@ -31,15 +31,15 @@ test('коллекция, перенос мышью, переплёт, поис�
     ['Полевые заметки','scroll','pocket','#61734e','29','2'],['Течение воды','book','large','#476878','41','3']
   ]
   for(const [title,form,height,binding,w,shelf] of rows){
-    await page.getByRole('button',{name:'＋ Запись'}).click()
-    const dlg=page.getByRole('dialog',{name:'Новая запись'})
+    await page.getByRole('button',{name:'＋ Книга'}).click()
+    const dlg=page.getByRole('dialog',{name:'Новая книга'})
     await dlg.getByLabel('Название',{exact:true}).fill(title)
     await dlg.getByLabel('Форма',{exact:true}).selectOption(form)
     await dlg.getByLabel('Место размещения').selectOption({index:Number(shelf)})
     await dlg.locator('summary').click()
     await dlg.getByLabel('Высота').selectOption(height);await dlg.getByLabel('Толщина').selectOption('manual')
     await dlg.locator('input[type=range]').fill(w);await dlg.getByLabel('Переплёт',{exact:true}).fill(binding)
-    await dlg.getByLabel('Сразу открыть запись').uncheck()
+    await dlg.getByLabel('Сразу открыть').uncheck()
     await dlg.getByRole('button',{name:'Создать',exact:true}).click();await expect(dlg).toHaveCount(0)
   }
   await expect(page.locator('.shelf-book')).toHaveCount(10)
@@ -68,9 +68,9 @@ test('коллекция, перенос мышью, переплёт, поис�
     await expect(shelfBooks.first()).toHaveAccessibleName('Лунные карты')
   }
   await book.click()
-  await page.getByRole('button',{name:'Создать первую страницу'}).click()
+  await page.getByRole('button',{name:'Создать первую запись'}).click()
   await page.getByLabel('Название',{exact:true}).fill('Фазы Луны');await page.getByRole('button',{name:'Создать',exact:true}).click()
-  const editor=page.getByRole('textbox',{name:'Страница гримуара'})
+  const editor=page.getByRole('textbox',{name:'Текст редактора'})
   await editor.fill('На западном краю неба появился тонкий серп. Вечером я отметил его положение относительно Венеры.');await editor.press('End');await editor.press('Enter')
   await page.keyboard.insertText('Следующее наблюдение — после захода солнца.')
   await editor.press('Control+s');await expect(page.getByRole('status').filter({hasText:'Сохранено'})).toBeVisible()

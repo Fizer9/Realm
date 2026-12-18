@@ -80,7 +80,7 @@ test('незавершённое редактирование переживае
     }}})
   })
   await page.goto('/');await space(page,'library').click();await page.getByRole('button',{name:'Орбиты',exact:true}).click()
-  const editor=page.getByRole('textbox',{name:'Страница гримуара'})
+  const editor=page.getByRole('textbox',{name:'Текст редактора'})
   await editor.fill('Новая орбита')
   const lists=await page.locator('body').getAttribute('data-lists')
   await space(page,'observatory').click();await space(page,'library').click()

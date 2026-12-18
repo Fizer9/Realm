@@ -331,10 +331,8 @@ pub fn change(s: &Store, v: &Value) -> Result<Value> {
         .as_ref()
         .and_then(|p| p.appearance.as_ref())
         .map(|a| a.form.as_str());
-    if old_form == Some("volumes") && form != old_form
-        || edit.is_some() && (old_form == Some("volume")) != (form == Some("volume"))
-    {
-        return Err("Структуру собрания и принадлежность тома нужно сохранить".into());
+    if edit.is_some() {
+        crate::domain::check_form_change(old_form, form)?;
     }
     if let Some(parent) = &place.parent {
         let container = if form == Some("volume") {

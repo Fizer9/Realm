@@ -1,5 +1,5 @@
 import { describe,expect,it } from 'vitest'
-import { checkedMarkdown,editable,parse,serialize } from '../../src/storage/markdown'
+import { checkedMarkdown,editable,parse,serialize } from '../../src/formats/markdown'
 import type { JSONContent } from '@tiptap/react'
 
 describe('Markdown на диске',()=>{

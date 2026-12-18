@@ -1,37 +1,34 @@
-import {library,problem,type Catalog,type Meta} from '../storage/client'
-import {serialize} from '../storage/markdown'
-import type {LibraryHandle} from './StoredLibrary'
-import { useState,useEffect,type RefObject } from 'react'
+import {useLibrary,useLibraryState,problem,copyText} from './library'
+import {canOwnPages,type Meta} from '../domain/catalog'
+import {serialize} from '../formats/markdown'
+import {locationOf,pageLabels} from './collectionLabels'
+import { useState,useEffect } from 'react'
 import type { Room } from '../navigation/rooms'
 const stars = [
   { name: 'Гримуар', x: 85, y: 114, detail: 'Вопросы о том, как устроена интеграция.' },
   { name: 'Наблюдение', x: 240, y: 46, detail: 'Описание того, что удалось увидеть при проверке.' },
   { name: 'Практика', x: 395, y: 102, detail: 'Результат, который можно воспроизвести.' },
 ]
-export function RoomStudy({ room, value, update, active, open, libraryRef }: { libraryRef:RefObject<LibraryHandle|null>;active:boolean;open:(id:string)=>void;room: Exclude<Room, 'library'>; value: string; update: (value: string) => void }) {
+export function RoomStudy({ room, value, update, active, open }: { active:boolean;open:(id:string)=>void;room: Exclude<Room, 'library'>; value: string; update: (value: string) => void }) {
+  const library=useLibrary()
   const [star, setStar] = useState(0)
-  const [catalog,setCatalog]=useState<Catalog>()
+  const {catalog}=useLibraryState()
+  const books=catalog?.books.filter(canOwnPages)??[]
   const [book,setBook]=useState(''),[title,setTitle]=useState('')
   const [saved,setSaved]=useState<Meta>(),[busy,setBusy]=useState(false)
   const [error,setError]=useState(''),[copied,setCopied]=useState(false)
   useEffect(()=>{
     if(!active)return
     let ignore=false
-    const cached=libraryRef.current?.catalog
-    void (cached?Promise.resolve(cached):library<Catalog>('list')).then(c=>{
-      if(ignore)return
-      setCatalog(c)
-      const books=c.books.filter(b=>b.place.appearance?.form!=='volumes')
-      setBook(id=>books.some(b=>b.id===id)?id:books[0]?.id??'')
-    }).catch(e=>{if(!ignore)setError(problem(e))})
+    if(!catalog)void library.list().catch(e=>{if(!ignore)setError(problem(e))})
+    else setBook(id=>books.some(b=>b.id===id)?id:books[0]?.id??'')
     return ()=>{ignore=true}
-  },[active])
+  },[active,catalog])
   async function save(){
     setBusy(true);setError('')
     try{
       const body=serialize({type:'doc',content:value.split('\n').map(text=>({type:'paragraph',content:text?[{type:'text',text}]:[]}))})
-      const next=await library<Meta>('newPage',{book,title:title.trim()||value.trim().split('\n')[0].slice(0,80),body})
-      libraryRef.current?.addPage(next)
+      const next=await library.newPage({book,title:title.trim()||value.trim().split('\n')[0].slice(0,80),body})
       setSaved(next);setTitle('');update('');setCopied(false)
     }catch(e){setError(problem(e))}finally{setBusy(false)}
   }
@@ -56,18 +53,14 @@ export function RoomStudy({ room, value, update, active, open, libraryRef }: { l
     <textarea disabled={busy} id={room+'-draft'} value={value} onChange={e => {update(e.target.value);setCopied(false);setSaved(undefined)}} placeholder={forge ? 'Например, проверить одну интеграцию Moodle…' : 'Опиши навык и пример его применения…'}/>
     <div className="draft-options">
       {book?<><label>Книга<select disabled={busy} value={book} onChange={e=>setBook(e.target.value)}>
-        {catalog?.books.filter(b=>b.place.appearance?.form!=='volumes').map(b=>{
-          const shelf=catalog.shelves.find(s=>s.id===b.place.parent)
-          const location=catalog.cases.find(c=>c.id===shelf?.place.parent)??catalog.books.find(i=>i.id===b.place.parent)
-          return <option key={b.id} value={b.id}>{location?.title} / {b.title}</option>
-        })}
+        {catalog&&books.map(b=><option key={b.id} value={b.id}>{locationOf(catalog,b)} / {b.title}</option>)}
       </select></label>
-      <label>Название страницы<input maxLength={200} disabled={busy} value={title} placeholder="Первая строка черновика" onChange={e=>setTitle(e.target.value)}/></label>
+      <label>{pageLabels(books.find(b=>b.id===book)).title}<input maxLength={200} disabled={busy} value={title} placeholder="Первая строка черновика" onChange={e=>setTitle(e.target.value)}/></label>
       <button disabled={busy||!value.trim()} onClick={()=>void save()}>Сохранить в библиотеку</button></>:
       <button onClick={()=>open('')}>Создать книгу в библиотеке</button>}
       <button disabled={!value} onClick={async()=>{
-        try{await navigator.clipboard.writeText(value);setCopied(true)}
-        catch{const field=document.getElementById(room+'-draft') as HTMLTextAreaElement;field.select();setError('Скопируйте выделенный текст вручную.')}
+        if(await copyText(value))setCopied(true)
+        else{const field=document.getElementById(room+'-draft') as HTMLTextAreaElement;field.select();setError('Скопируйте выделенный текст вручную.')}
       }}>{copied?'Скопировано':'Скопировать текст'}</button>
     </div>
     {error&&<p role="alert">{error}</p>}

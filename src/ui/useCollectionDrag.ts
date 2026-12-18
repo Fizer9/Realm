@@ -1,8 +1,9 @@
 import {useEffect, useRef, useState, type PointerEvent, type RefObject} from 'react'
-import type {Item, Kind} from '../storage/collection'
+import type {Item, Kind} from '../domain/collection'
 
 export type Subject = {kind:Kind; item:Item; spineWidth?:number}
-export type Target = {parent:string|null; before:string}
+import type {Destination as Target} from '../application/library'
+export type {Target}
 type Point = {x:number; y:number}
 const holdDelay=350
 const swipeThreshold=9

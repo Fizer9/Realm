@@ -1,5 +1,6 @@
 import type {CSSProperties} from 'react'
-import {forms,heights,width,type Appearance} from '../storage/collection'
+import {width,type Appearance} from '../domain/collection'
+import {forms,heights} from './collectionLabels'
 
 function luminance(hex:string){
   const [red,green,blue]=[1,3,5].map(offset=>{

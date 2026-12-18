@@ -9,14 +9,14 @@ async function touchLibrary(page:Page) {
   const create = async (title:string, book=false) => {
     const dialog=page.getByRole('dialog')
     await dialog.getByLabel('Название', {exact:true}).fill(title)
-    if(book)await dialog.getByLabel('Сразу открыть запись').uncheck()
+    if(book)await dialog.getByLabel('Сразу открыть').uncheck()
     await dialog.getByRole('button', {name:'Создать',exact:true}).tap()
     await expect(dialog).toBeHidden()
   }
   await page.getByRole('button', {name:'Создать шкаф'}).tap()
   await create('Путешествия')
   for(const title of ['Север','Юг']){
-    await page.getByRole('button', {name:'＋ Запись'}).tap()
+    await page.getByRole('button', {name:'＋ Книга'}).tap()
     await create(title,true)
   }
   const client=await page.context().newCDPSession(page)
@@ -100,9 +100,9 @@ test('сенсорное меню и сохранение библиотеки �
   }
   await page.getByRole('button', { name: 'Создать шкаф' }).tap()
   await create('Путешествия')
-  await page.getByRole('button', { name: '＋ Запись' }).tap()
+  await page.getByRole('button', { name: '＋ Книга' }).tap()
   await create('Север')
-  const editor = page.getByRole('textbox', { name: 'Страница гримуара' })
+  const editor = page.getByRole('textbox', { name: 'Текст редактора' })
   await expect(page.getByRole('button',{name:'Ещё',exact:true})).toBeVisible()
   await page.getByRole('button',{name:'Ещё',exact:true}).tap()
   await expect(page.getByRole('button',{name:'Ссылка',exact:true})).toBeVisible()

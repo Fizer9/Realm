@@ -1,6 +1,9 @@
 import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
-import {defaults,elements,forms,heightNames,materials,sizes,ordered,shelfLabel,styles,type Item,type Kind,type Place,type Appearance} from '../storage/collection'
-import type {Catalog} from '../storage/client'
+import {defaults,ordered,type Item,type Kind,type Appearance} from '../domain/collection'
+import {elements,forms,heightNames,materials,sizes,shelfLabel,styles} from './collectionLabels'
+import {groups,occupied,type Catalog} from '../domain/catalog'
+import type {Change,Destination} from '../application/library'
+import {problem} from './library'
 import {Binding} from './Binding'
 
 export type DialogAnchor={trigger:HTMLElement;point?:{x:number;y:number}}
@@ -46,8 +49,8 @@ export function LibraryDialog({title,onClose,children,anchor}:{title:string;onCl
 }
 const options=(values:Record<string,string>)=>Object.entries(values).map(([key,name])=><option key={key} value={key}>{name}</option>)
 export type DialogState={kind:Kind;item?:Item;parent:string|null;volume?:boolean;mode?:'move'|'delete'|'clearTitle'}
-export type Change={title:string;place:Place;before?:string;remove?:boolean;open?:boolean}
-export function ObjectDialog({data,dialog,words,commit,close,manage}:{data:Catalog;dialog:DialogState;words:number;commit:(change:Change)=>Promise<void>;close:()=>void;manage:(next:DialogState)=>void}){
+export type Submission = (Change & {open:boolean}) | {move:Destination}
+export function ObjectDialog({data,dialog,words,commit,close}:{data:Catalog;dialog:DialogState;words:number;commit:(change:Submission)=>Promise<void>;close:()=>void}){
   const {kind,item,mode}=dialog
   const volume=dialog.volume || item?.place.appearance?.form==='volume'
   const [number,setNumber]=useState(item?.place.volumeNumber??(Math.max(0,...ordered(data.books,dialog.parent).map(v=>v.place.volumeNumber??0))+1))
@@ -56,20 +59,33 @@ export function ObjectDialog({data,dialog,words,commit,close,manage}:{data:Catal
   const [before,setBefore]=useState(''),[a,setA]=useState(item?.place.appearance??{...(volume?data.books.find(b=>b.id===dialog.parent)?.place.appearance:undefined)??defaults,form:volume?'volume' as const:'book' as const})
   const [theme,setTheme]=useState(item?.place.theme??'walnut'),[busy,setBusy]=useState(false),[error,setError]=useState('')
   const [open,setOpen]=useState(true)
-  const caseChanged=!!item&&(name!==item.title||theme!==item.place.theme||size!==(item.place.size??'regular'))
   function update<K extends keyof Appearance>(key:K,value:Appearance[K]){setA(v=>({...v,[key]:value}))}
-  const collection=kind==='case'?data.cases:kind==='shelf'?data.shelves:data.books
+  const collection=data[groups[kind]]
   const containers=kind==='shelf'?data.cases:data.shelves
   const siblings=ordered(collection,parent||null).filter(i=>i.id!==item?.id)
   const objectName=item&&kind==='shelf'?shelfLabel(item,data.shelves):name
-  const heading=mode==='clearTitle'?'Удалить название полки':mode==='move'?'Переместить «'+objectName+'»':mode==='delete'?'Удалить «'+objectName+'»':kind==='book'?(volume?(item?'Настройки тома':'Новый том'):item?'Оформление книги':'Новая запись'):kind==='case'?(item?'Оформление шкафа':'Новый шкаф'):(item?'Настройка полки':'Новая полка')
-  const occupied=kind==='case'?data.shelves.some(i=>i.place.parent===item?.id):data.books.some(i=>i.place.parent===item?.id)
+  const heading=mode==='clearTitle'?'Удалить название полки':mode==='move'?'Переместить «'+objectName+'»':mode==='delete'?'Удалить «'+objectName+'»':kind==='book'?(volume?(item?'Настройки тома':'Новый том'):item?'Оформление книги':'Новая книга'):kind==='case'?(item?'Оформление шкафа':'Новый шкаф'):(item?'Настройка полки':'Новая полка')
+  const blocked=mode==='delete'&&!!item&&occupied(data,kind,item.id)
+  function submission():Submission{
+    const destination=parent||null
+    if(mode==='move')return {move:{parent:destination,before}}
+    return {
+      title:mode==='clearTitle'?'':name.trim(),
+      place:{
+        parent:destination,order:item?.place.order??'8',
+        ...(kind==='book'?{appearance:a}:{}),
+        ...(kind==='case'?{theme,size}:{}),
+        ...(volume?{volumeNumber:number}:{})
+      },
+      remove:mode==='delete',open:!item&&kind==='book'&&open
+    }
+  }
   return <LibraryDialog title={heading} onClose={()=>{if(!busy)close()}}><form onSubmit={async e=>{
     e.preventDefault();setBusy(true);setError('')
-    try{await commit({title:mode==='clearTitle'?'':name.trim(),place:{parent:parent||null,order:item?.place.order??'8',...(kind==='book'?{appearance:a}:{}),...(kind==='case'?{theme,size}:{}),...(volume?{volumeNumber:number}:{})},before:mode==='move'?before:undefined,remove:mode==='delete',open:!item&&kind==='book'&&open});close()}
-    catch(err){setError(String(err))}finally{setBusy(false)}
+    try{await commit(submission());close()}
+    catch(err){setError(problem(err))}finally{setBusy(false)}
   }}><fieldset disabled={busy}>
-    {mode==='clearTitle'?<p>Снять табличку «{name}» с полки?</p>:mode==='delete'?<p>{occupied?'Сначала переместите содержимое через меню полки или книги. После этого предмет можно удалить.':'Удалить пустой предмет из библиотеки?'}</p>:<>
+    {mode==='clearTitle'?<p>Снять табличку «{name}» с полки?</p>:mode==='delete'?<p>{blocked?'Сначала переместите содержимое через меню полки или книги. После этого предмет можно удалить.':'Удалить пустой предмет из библиотеки?'}</p>:<>
     {mode!=='move' && <label>Название<input autoFocus required={kind!=='shelf'} maxLength={250} value={name} onChange={e=>setName(e.target.value)}/></label>}
     {!volume && kind!=='case' && (!item||mode==='move') && <label>Место размещения<select aria-label="Место размещения" required value={parent} onChange={e=>{setParent(e.target.value);setBefore('')}}>{!parent && <option value="">Выберите место</option>}{containers.map(i=><option key={i.id} value={i.id}>{kind==='book'?(data.cases.find(c=>c.id===i.place.parent)?.title??'')+' / ':''}{kind==='book'?shelfLabel(i,data.shelves):i.title}</option>)}</select></label>}
     {mode==='move' && <label>Положение<select aria-label="Положение" value={before} onChange={e=>setBefore(e.target.value)}><option value="">В конец</option>{siblings.map(i=><option key={i.id} value={i.id}>Перед «{kind==='shelf'?shelfLabel(i,data.shelves):i.title}»</option>)}</select></label>}
@@ -89,13 +105,32 @@ export function ObjectDialog({data,dialog,words,commit,close,manage}:{data:Catal
     <label>Символ<select aria-label="Символ" value={a.symbol} onChange={e=>update('symbol',e.target.value)}>{['✧','☾','❧','✦','◇','☼',''].map(s=><option value={s} key={s}>{s||'Без символа'}</option>)}</select></label>
     <label>Стихия<select aria-label="Стихия" value={a.element} onChange={e=>update('element',e.target.value as typeof a.element)}>{options(elements)}</select></label>
     <label>Описание<input value={a.description} onChange={e=>update('description',e.target.value)}/></label></div></details>
-    {!item&&<label><input type="checkbox" checked={open} onChange={e=>setOpen(e.target.checked)}/> Сразу открыть запись</label>}</>}</>}
+    {!item&&<label><input type="checkbox" checked={open} onChange={e=>setOpen(e.target.checked)}/> Сразу открыть</label>}</>}</>}
     {error&&<p role="alert">{error}</p>}
-    {!mode&&kind==='case'&&item&&<details><summary>Управление полками и шкафом</summary>{caseChanged&&<p>Сохраните изменения шкафа перед переходом к полкам.</p>}<fieldset disabled={caseChanged} className="object-menu">
-      {ordered(data.shelves,item.id).map(s=><button type="button" key={s.id} onClick={()=>manage({kind:'shelf',item:s,parent:item.id})}>{shelfLabel(s,data.shelves)}</button>)}
-      <button type="button" onClick={()=>manage({kind:'shelf',parent:item.id})}>Добавить полку</button><button type="button" onClick={()=>manage({...dialog,mode:'delete'})}>Удалить шкаф</button>
-    </fieldset></details>}
-    <footer><button type="button" onClick={close}>Отмена</button><button className="primary" disabled={mode==='delete'&&occupied}>{mode==='clearTitle'?'Удалить название':mode==='delete'?'Удалить':mode==='move'?'Переместить':item?'Сохранить':'Создать'}</button></footer>
+    <footer><button type="button" onClick={close}>Отмена</button><button className="primary" disabled={blocked}>{mode==='clearTitle'?'Удалить название':mode==='delete'?'Удалить':mode==='move'?'Переместить':item?'Сохранить':'Создать'}</button></footer>
     </fieldset></form></LibraryDialog>
 }
 
+
+type MenuProps={
+  subject:{kind:Kind;item:Item};label:string;anchor:DialogAnchor
+  close:()=>void;open:()=>void;addShelf:()=>void;discard:()=>void
+  edit:(mode?:DialogState['mode'])=>void
+}
+export function ObjectMenu({subject:menu,label,anchor,close,open,addShelf,discard,edit}:MenuProps){
+  const bookMenu=menu.item.place.appearance?.form
+  return <LibraryDialog title={label} anchor={anchor} onClose={close}><div className="object-menu">
+      {menu.kind==='book'&&<button onClick={open}>Открыть</button>}
+      <div className="menu-group">
+      {menu.kind==='case'&&<button onClick={addShelf}>Добавить полку</button>}
+      <button onClick={()=>edit()}>{menu.kind==='book'?(bookMenu==='volumes'?'Оформление собрания':bookMenu==='volume'?'Оформление тома':'Оформление книги'):menu.kind==='shelf'?(menu.item.title?'Изменить название':'Добавить название'):'Название и оформление'}</button>
+      </div>
+      <div className="menu-group"><button onClick={()=>edit('move')}>Переместить</button></div>
+      {menu.kind==='book'&&bookMenu!=='volumes'&&<div className="menu-group menu-danger">
+        <button onClick={discard}>Удалить книгу…</button>
+      </div>}
+      {menu.kind!=='book'&&<div className="menu-group menu-danger">
+        {menu.kind==='shelf'&&menu.item.title&&<button onClick={()=>edit('clearTitle')}>Удалить название</button>}
+        <button onClick={()=>edit('delete')}>Удалить</button>
+      </div>}</div></LibraryDialog>
+}

@@ -2,6 +2,7 @@
 
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 mod crypto;
+mod domain;
 mod furniture;
 mod github;
 mod library;

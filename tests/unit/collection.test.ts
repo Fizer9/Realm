@@ -1,5 +1,6 @@
 import {expect,test} from 'vitest'
-import {between,defaults,growth,heights,ordered,width,type Item} from '../../src/storage/collection'
+import {between,defaults,growth,ordered,width,type Item} from '../../src/domain/collection'
+import {heights} from '../../src/ui/collectionLabels'
 
 test('автоматический рост, пределы и независимые ручные размеры',()=>{
   expect(width(defaults,0)).toBe(growth.min)
@@ -12,8 +13,8 @@ test('автоматический рост, пределы и независи�
 })
 test('детерминированный порядок сохраняется при вставках и перемещениях',()=>{
   let l='7',r='8'
-  for(let i=0;i<100;i++){const middle=between(l,r);expect(middle>l&&middle<r).toBe(true);if(i%2)l=middle;else r=middle}
-  const left=between('',l),right=between(r,'')
+  for(let i=0;i<100;i++){const middle=between('0123456789abcdef0123456789abcdef',l,r);expect(middle>l&&middle<r).toBe(true);if(i%2)l=middle;else r=middle}
+  const left=between('0123456789abcdef0123456789abcdef','',l),right=between('0123456789abcdef0123456789abcdef',r,'')
   expect(left<l&&right>r).toBe(true)
   const items=[{id:'c',place:{parent:'other',order:'8'}},{id:'a',place:{parent:'shelf',order:right}},{id:'b',place:{parent:'shelf',order:left}}] as Item[]
   expect(ordered(items,'shelf').map(i=>i.id)).toEqual(['b','a'])

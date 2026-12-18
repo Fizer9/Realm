@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import {desktop} from '../storage/client'
-import {useReducedMotion} from '../scene/Camera'
+import {desktop} from '../system/windows'
+import {useReducedMotion} from '../effects/useReducedMotion'
 import { openCompanion, activateHall, closeSpirit, dragSpirit, sizeSpirit } from '../system/windows'
 
 export function Elemental() {

@@ -1,6 +1,6 @@
 import {test,expect} from './fixture'
 import type {Page} from '@playwright/test'
-import {defaults} from '../../src/storage/collection'
+import {defaults} from '../../src/domain/collection'
 
 type Meta={id:string;grimoireId:string;title:string;revision:number;createdAt:string}
 type Item={id:string;title:string;etag:string;revision:number;place:{parent:string|null;order:string;volumeNumber?:number;appearance?:unknown}}
@@ -34,7 +34,7 @@ test('лист возвращается наверх при смене стра�
   await catalogue(page)
   await page.goto('/');await space(page,'library').click()
   await page.getByRole('button',{name:'Орбиты',exact:true}).click()
-  const sheet=page.locator('.manuscript'),title=page.getByLabel('Название страницы')
+  const sheet=page.locator('.manuscript'),title=page.getByLabel('Название записи')
   await expect(title).toHaveValue('Орбита первая')
   await sheet.evaluate(el=>{el.scrollTop=2000})
   expect(await sheet.evaluate(el=>el.scrollTop)).toBeGreaterThan(500)
@@ -65,7 +65,7 @@ test('Escape в библиотеке закрывает вложенное и у
   await expect(app).toHaveAttribute('data-space','hall');await expect(hint).toHaveCount(0)
   await space(page,'library').click()
   await page.getByRole('button',{name:'Орбиты',exact:true}).click()
-  const editor=page.getByRole('textbox',{name:'Страница гримуара'})
+  const editor=page.getByRole('textbox',{name:'Текст редактора'})
   await editor.fill('Новая орбита')
   await page.getByRole('button',{name:'Ссылка',exact:true}).click()
   await page.getByLabel('Адрес ссылки').fill('example.org')
@@ -129,4 +129,21 @@ test('плашка «Перемещено» не сдвигает шкафы, о
   await expect(south.getByRole('button',{name:'Орбиты',exact:true})).toHaveCount(0)
   await move()
   await expect(notice).toHaveCount(0,{timeout:9000})
+})
+
+test('moving the last item to the end does not write or offer Undo',async({page})=>{
+  await catalogue(page)
+  await page.goto('/')
+  await space(page,'library').click()
+  await page.evaluate(()=>{
+    document.body.dataset.changed='no'
+    window.addEventListener('realm-library-change',()=>document.body.dataset.changed='yes')
+  })
+  await page.getByRole('button',{name:'Атлас',exact:true}).click({button:'right'})
+  const dialog=page.getByRole('dialog')
+  await dialog.getByRole('button',{name:'Переместить',exact:true}).click()
+  await dialog.getByRole('button',{name:'Переместить',exact:true}).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('body')).toHaveAttribute('data-changed','no')
+  await expect(page.locator('.move-notice')).toHaveCount(0)
 })

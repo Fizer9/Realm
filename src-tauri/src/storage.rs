@@ -1,3 +1,4 @@
+use crate::domain::{check_link, check_page_owner, check_section, check_title};
 use crate::furniture::{self, Place, CASES, SHELVES};
 use chrono::Utc;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
@@ -136,13 +137,6 @@ impl Meta {
     pub fn touch(&mut self) -> Result<()> {
         self.revision = self.revision.checked_add(1).ok_or("Переполнение версии")?;
         self.updated_at = now();
-        Ok(())
-    }
-}
-fn check_title(title: &str) -> Result<()> {
-    if title.trim().is_empty() || title.len() > 1024 {
-        Err("Введите название длиной до 1024 байт".into())
-    } else {
         Ok(())
     }
 }
@@ -436,23 +430,16 @@ impl Store {
     ) -> Result<Value> {
         if let Some(g) = &book {
             let owner: Meta = json_read(&self.root.join(book_path(g)?))?;
-            if owner.place.as_ref().is_some_and(|p| p.trashed_pages.is_some()) {
-                return Err("Сначала восстановите книгу из корзины".into());
-            }
-            if owner
-                .place
-                .and_then(|p| p.appearance)
-                .is_some_and(|a| a.form == "volumes")
-            {
-                return Err("Выберите отдельный том".into());
-            }
+            let place = owner.place.as_ref();
+            check_page_owner(
+                place.is_some_and(|p| p.trashed_pages.is_some()),
+                place.and_then(|p| p.appearance.as_ref()).map(|a| a.form.as_str()),
+            )?;
         }
         let mut m = Meta::new(title, book)?;
         if let Some(key) = parent {
             let (section, _) = page(&read(&self.root.join(page_path(key)?))?)?;
-            if m.grimoire_id.is_none() || section.grimoire_id != m.grimoire_id {
-                return Err("Раздел принадлежит другой книге".into());
-            }
+            check_section(m.grimoire_id.as_deref(), section.grimoire_id.as_deref())?;
             m.parent_id = Some(key.to_owned());
         }
         let (path, bytes) = if m.grimoire_id.is_some() {
@@ -490,9 +477,12 @@ impl Store {
             meta.links.retain(|link| link != other);
         } else {
             let (target, _) = page(&read(&self.root.join(page_path(other)?))?)?;
-            if key == other || target.grimoire_id != meta.grimoire_id {
-                return Err("Выберите другую запись этого гримуара".into());
-            }
+            check_link(
+                key,
+                meta.grimoire_id.as_deref(),
+                other,
+                target.grimoire_id.as_deref(),
+            )?;
             meta.links.push(other.to_owned());
         }
         meta.touch()?;

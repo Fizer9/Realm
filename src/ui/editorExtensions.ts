@@ -1,6 +1,6 @@
 import { Mark, Node } from '@tiptap/react'
-import { imagePath } from './markdown'
-import { library } from './client'
+import { imagePath } from '../formats/markdown'
+import type {Library} from '../application/library'
 
 export const Ink=Mark.create({
   name:'ink',
@@ -8,7 +8,7 @@ export const Ink=Mark.create({
   parseHTML:()=>[{tag:'span[data-ink]'}],
   renderHTML:({mark})=>['span',{'data-ink':mark.attrs.color,style:'color:'+mark.attrs.color},0],
 })
-export const Attachment=Node.create({
+export const Attachment=(image:Library["image"])=>Node.create({
   name:'image',inline:true,group:'inline',atom:true,
   addAttributes:()=>({src:{default:''},alt:{default:''}}),
   parseHTML:()=>[{tag:'img[data-attachment]'}],
@@ -16,7 +16,7 @@ export const Attachment=Node.create({
   addNodeView:()=>({node})=>{
     const img=document.createElement('img')
     img.alt=node.attrs.alt || 'Вложение'
-    if (imagePath.test(node.attrs.src)) void library<string>('image',{src:node.attrs.src})
+    if (imagePath.test(node.attrs.src)) void image({src:node.attrs.src})
       .then(data=>{img.src='data:image/png;base64,'+data}).catch(()=>{img.alt='Вложение недоступно'})
     return {dom:img}
   },

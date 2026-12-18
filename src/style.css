@@ -42,11 +42,10 @@ button:disabled { cursor: default; opacity: .45 }
 .levitate { animation: float 5s ease-in-out infinite }
 .flame, .elemental-flame { transform-box: fill-box; transform-origin: center bottom; animation: fire 1.6s ease-in-out infinite alternate }
 .prop { cursor: pointer; transition: filter .12s }
-.prop:hover, .stage[data-focus=library] .prop-library, .stage[data-focus=forge] .prop-forge, .stage[data-focus=mastery] .prop-mastery, .stage[data-focus=observatory] .prop-observatory { filter: brightness(1.3) drop-shadow(0 0 6px #ffb46c85) }
-.stage:not([data-focus=""]) .prop { pointer-events: none }
+.prop:hover { filter: brightness(1.3) drop-shadow(0 0 6px #ffb46c85) }
 .app[data-active=false] .world *, .app[data-effects="0"] .world * { animation-play-state: paused }
 .scene-title { position: absolute; top: 4%; left: 3%; pointer-events: none; text-shadow: 0 2px 9px #08050b; color: #fff3de }
-.scene-title span, .book-heading small { text-transform: uppercase; letter-spacing: .21em; font-size: 10px; color: #f4d8ad }
+.scene-title span { text-transform: uppercase; letter-spacing: .21em; font-size: 10px; color: #f4d8ad }
 .scene-title h1 { margin: 5px 0; font: clamp(25px,3.3vw,56px)/1.06 Georgia,serif; letter-spacing: -.025em }
 .scene-title p { margin: 0; font-size: 13px; color: #eee0cf }
 .hotspot { position: absolute; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; text-align: left; padding: 7px 10px; background: linear-gradient(120deg,#171722ef,#292330ee); color: #f7e9d6; font: clamp(11px,1.1vw,17px) Georgia,serif; line-height: 1.15; box-shadow: 0 5px 20px #07061177; white-space: nowrap }
@@ -75,9 +74,8 @@ button:disabled { cursor: default; opacity: .45 }
 .companion-space p {color:var(--muted)}
 .workspace-body { overflow: auto; flex: 1; padding: clamp(16px,3.6vw,42px) }
 .book-page, .study { max-width: 860px; margin: 0 auto }
-.book-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 20px }
-.book-heading h3,.study h3 { margin: 1px 0; font: 27px Georgia,serif }
-.book-seal,.study-mark { font: 34px Georgia,serif; color: #ddae7e }
+.study h3 { margin: 1px 0; font: 27px Georgia,serif }
+.study-mark { font: 34px Georgia,serif; color: #ddae7e }
 .toolbar { background: #382a34; padding: 6px; display: flex; gap: 4px; flex-wrap: wrap; border: 1px solid #816158; border-radius: 5px 5px 0 0 }
 .toolbar button { min-width: 30px; padding: 3px 6px; font: 15px Georgia,serif }
 .toolbar button:nth-child(2) {font-weight: bold}

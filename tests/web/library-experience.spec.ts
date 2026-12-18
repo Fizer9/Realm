@@ -1,6 +1,6 @@
 import {test,expect} from './fixture'
 import type {Page} from '@playwright/test'
-import {defaults} from '../../src/storage/collection'
+import {defaults} from '../../src/domain/collection'
 
 async function room(page:Page){
   await page.goto('/')
@@ -8,7 +8,7 @@ async function room(page:Page){
   await page.setViewportSize({width:1280,height:800})
 }
 async function cabinet(page:Page,title:string,size:string){
-  await page.getByRole('button',{name:'＋ Шкаф',exact:true}).click()
+  await page.getByRole('button',{name:/^(Создать шкаф|＋ Шкаф)$/}).click()
   const dialog=page.getByRole('dialog',{name:'Новый шкаф'})
   await dialog.getByLabel('Название',{exact:true}).fill(title)
   await dialog.getByLabel('Размер шкафа').selectOption(size)
@@ -26,7 +26,7 @@ test('размер каждого шкафа, независимые полки 
   await page.getByLabel('Название',{exact:true}).fill('Полевые заметки')
   await page.getByRole('button',{name:'Создать',exact:true}).click()
   await expect(cases.first().locator('.wood-shelf')).toHaveCount(3)
-  await page.getByRole('button',{name:'＋ Запись'}).click()
+  await page.getByRole('button',{name:'＋ Книга'}).click()
   await page.getByLabel('Название',{exact:true}).fill('Атлас');await page.getByLabel('Форма').selectOption('volumes')
   await page.getByRole('button',{name:'Создать',exact:true}).click()
   const covers=page.locator('.volume-cover');await expect(covers).toHaveCount(1)
@@ -34,7 +34,7 @@ test('размер каждого шкафа, независимые полки 
   await page.getByLabel('Название',{exact:true}).fill('Марс')
   await expect(page.getByLabel('Номер тома')).toHaveValue('2')
   await page.getByRole('button',{name:'Создать',exact:true}).click()
-  const editor=page.getByRole('textbox',{name:'Страница гримуара'})
+  const editor=page.getByRole('textbox',{name:'Текст редактора'})
   await editor.fill('Северный полюс Марса');await editor.press('Control+s')
   await page.getByRole('button',{name:'Вернуться к собранию'}).click()
   await page.getByRole('button',{name:'Действия: Марс'}).click()
@@ -128,7 +128,7 @@ test('порог, Escape, недопустимое место, ошибка за
 
 test('разделы и переход между связанными записями гримуара',async({page})=>{
   await room(page);await cabinet(page,'Наблюдения','regular')
-  await page.getByRole('button',{name:'＋ Запись'}).click()
+  await page.getByRole('button',{name:'＋ Книга'}).click()
   await page.getByLabel('Название',{exact:true}).fill('Полевой журнал')
   await page.getByLabel('Форма').selectOption('grimoire')
   await page.getByRole('button',{name:'Создать',exact:true}).click()
@@ -142,18 +142,18 @@ test('разделы и переход между связанными запи�
   await link.click();await expect(link).toHaveAttribute('aria-pressed','true')
   await dialog.getByRole('button',{name:'Закрыть диалог'}).click()
   await page.locator('.book-toc').getByRole('button',{name:'Полевой журнал',exact:true}).last().click()
-  await expect(page.getByLabel('Название страницы')).toHaveValue('Полевой журнал')
+  await expect(page.getByLabel('Название записи')).toHaveValue('Полевой журнал')
 })
 
 test('предпросмотр и восстановление страницы как новой версии',async({page})=>{
   await room(page)
   await cabinet(page,'Архив','regular')
-  await page.getByRole('button',{name:'＋ Запись',exact:true}).click()
-  const create=page.getByRole('dialog',{name:'Новая запись'})
+  await page.getByRole('button',{name:'＋ Книга',exact:true}).click()
+  const create=page.getByRole('dialog',{name:'Новая книга'})
   await create.getByLabel('Название',{exact:true}).fill('Дневник экспедиции')
   await create.getByRole('button',{name:'Создать',exact:true}).click()
   const reader=page.locator('.reader')
-  const editor=reader.getByRole('textbox',{name:'Страница гримуара'})
+  const editor=reader.getByRole('textbox',{name:'Текст редактора'})
   const saveStatus=reader.getByRole('status')
   const title=reader.getByLabel('Название страницы')
   // Paste the formatted content in one edit so autosave cannot split it into several revisions.

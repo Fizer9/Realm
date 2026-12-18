@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {isDestination,type Space} from './rooms'
+import {onOpenHall} from '../system/windows'
 
 type Route={space:Space; index:number}
 function readRoute():Route {
@@ -68,9 +69,7 @@ export function useSpaces(){
     // Capture phase on `document`: after the shelf's window-level drag cancel,
     // but before the editor, which suppresses the native effect of Escape without using the key.
     document.addEventListener('keydown',escape,true)
-    const listener='__TAURI_INTERNALS__' in window
-      ? import('@tauri-apps/api/event').then(({listen})=>listen('realm-open-hall',()=>navigate('hall')))
-      : null
+    const listener=onOpenHall(()=>navigate('hall'))
     return ()=>{
       window.removeEventListener('popstate',pop);document.removeEventListener('keydown',escape,true)
       clearTimeout(hintTimer.current)
