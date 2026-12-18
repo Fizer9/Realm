@@ -1,4 +1,4 @@
-import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {useLayoutEffect,useRef,useState} from 'react'
 import type {Item} from '../domain/collection'
 
 // The gallery wraps without row containers. Measure the shared foot line of
@@ -43,15 +43,12 @@ function arrangeGallery(wall:HTMLElement,scenery:HTMLElement,cabinets:HTMLElemen
     bay.style.setProperty('--lamp-y',clearance/2+'px')
     top=end
   }
-  return contentHeight
 }
 
 export function useGallery(cases:Item[],collection?:Item){
   const gallery=useRef<HTMLDivElement>(null)
   const backdrop=useRef<HTMLDivElement>(null)
   const [resizing,setResizing]=useState(false)
-  const ribbon=useRef<HTMLElement>(null)
-  const [showRibbon,setShowRibbon]=useState(false),[currentCase,setCurrentCase]=useState('')
   useLayoutEffect(()=>{
     const wall=gallery.current,scenery=backdrop.current
     if(!wall||!scenery)return
@@ -63,8 +60,7 @@ export function useGallery(cases:Item[],collection?:Item){
         width=wall.clientWidth;setResizing(true);clearTimeout(timer)
         timer=window.setTimeout(()=>setResizing(false),200)
       }
-      const contentHeight=arrangeGallery(wall,scenery,cabinets)
-      setShowRibbon(!!cabinets.length&&contentHeight>wall.clientHeight+(ribbon.current?.offsetHeight??0)+1)
+      arrangeGallery(wall,scenery,cabinets)
     }
     layout()
     // Refresh row offsets before the first animation frame can use the old
@@ -78,17 +74,5 @@ export function useGallery(cases:Item[],collection?:Item){
       observer.disconnect();clearTimeout(timer);setResizing(false)
     }
   },[cases,collection])
-  useEffect(()=>{
-    const wall=gallery.current
-    if(!wall||!showRibbon)return
-    const visible=new Map<Element,number>()
-    const observer=new IntersectionObserver(entries=>{
-      for(const item of entries)visible.set(item.target,item.intersectionRatio)
-      const first=[...visible].sort((a,b)=>b[1]-a[1])[0]
-      if(first?.[1])setCurrentCase((first[0] as HTMLElement).dataset.case??'')
-    },{root:wall,threshold:[0,.1,.25,.5,.75,.95,1]})
-    for(const cabinet of wall.querySelectorAll(':scope > .bookcase'))observer.observe(cabinet)
-    return ()=>observer.disconnect()
-  },[showRibbon,cases,collection])
-  return {gallery,backdrop,resizing,ribbon,showRibbon,currentCase}
+  return {gallery,backdrop,resizing}
 }

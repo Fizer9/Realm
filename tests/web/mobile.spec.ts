@@ -5,7 +5,7 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true
 
 async function touchLibrary(page:Page) {
   await page.goto('/')
-  await page.locator('[data-destination=library]').tap()
+  await page.locator('[data-space-link=library]').tap()
   const create = async (title:string, book=false) => {
     const dialog=page.getByRole('dialog')
     await dialog.getByLabel('Название', {exact:true}).fill(title)
@@ -16,7 +16,7 @@ async function touchLibrary(page:Page) {
   await page.getByRole('button', {name:'Создать шкаф'}).tap()
   await create('Путешествия')
   for(const title of ['Север','Юг']){
-    await page.getByRole('button', {name:'＋ Книга'}).tap()
+    await page.locator('.place-new').first().tap()
     await create(title,true)
   }
   const client=await page.context().newCDPSession(page)
@@ -91,7 +91,7 @@ test('сенсорное меню и сохранение библиотеки �
     expect(box.width).toBeGreaterThanOrEqual(44)
     expect(box.x + box.width).toBeLessThanOrEqual(390)
   }
-  await page.locator('[data-destination=library]').tap()
+  await page.locator('[data-space-link=library]').tap()
   const create = async (title: string) => {
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Название', { exact: true }).fill(title)
@@ -100,7 +100,7 @@ test('сенсорное меню и сохранение библиотеки �
   }
   await page.getByRole('button', { name: 'Создать шкаф' }).tap()
   await create('Путешествия')
-  await page.getByRole('button', { name: '＋ Книга' }).tap()
+  await page.locator('.place-new').first().tap()
   await create('Север')
   const editor = page.getByRole('textbox', { name: 'Текст редактора' })
   await expect(page.getByRole('button',{name:'Ещё',exact:true})).toBeVisible()
@@ -129,13 +129,15 @@ test('сенсорное меню и сохранение библиотеки �
   await expect(page.getByRole('button', { name: /Версия 1/ })).toBeVisible()
 })
 
-test('планшетный зал и компактные инструменты редактора',async({page})=>{
+test('единственная панель навигации в Обители на телефоне и планшете',async({page})=>{
   await page.goto('/')
-  await expect(page.locator('.hotspot')).toHaveCount(5)
-  for(const width of [660,661,720,760,768,800,820,900,1024]){
+  await expect(page.getByRole('button')).toHaveCount(6)
+  await expect(page.locator('.stage .world')).toBeVisible()
+  for(const width of [320,390,660,661,720,760,768,800,820,900,1024]){
     await page.setViewportSize({width,height:1024})
-    const bounds=await page.locator('.hotspot').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().toJSON()))
-    expect(bounds).toHaveLength(5)
+    const bounds=await page.locator('.dock button').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().toJSON()))
+    expect(bounds).toHaveLength(6)
+    expect(bounds.every(b=>b.left>=0&&b.right<=width&&b.bottom<=1024)).toBe(true)
     for(const [i,a] of bounds.entries())for(const b of bounds.slice(i+1)){
       expect(a.bottom<=b.top||b.bottom<=a.top||a.right<=b.left||b.right<=a.left).toBe(true)
     }

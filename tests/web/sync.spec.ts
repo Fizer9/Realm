@@ -104,8 +104,8 @@ test('переход на шифрование, потеря ответа и п�
     await device.goto('/')
     await device.locator('[data-space-link=library]').click()
     if(device===page){
-      for(const [selector,title] of [['.empty-room .primary','Шкаф'],['.collection-tools .primary','Книга']]){
-        await device.locator(selector).click()
+      for(const [selector,title] of [['.empty-room .primary','Шкаф'],['.place-new','Книга']]){
+        await device.locator(selector).first().click()
         const dialog=device.getByRole('dialog')
         await dialog.getByLabel('Название',{exact:true}).fill(title)
         await dialog.locator('footer .primary').click()
@@ -192,7 +192,7 @@ test('приватная синхронизация, шифрование и к�
     await expect(dialog).toBeHidden()
   }
   await create('Шкаф')
-  await page.locator('.collection-tools .primary').click()
+  await page.locator('.place-new').first().click()
   await create('Гримуар')
   await edit(page,'Начало')
   const panel=await openLink(page)

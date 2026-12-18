@@ -123,29 +123,23 @@ test('после прокрутки и изменения окна каждый 
   await expect(menu).toHaveCSS('opacity','1')
 })
 
-test('узкая галерея, лента шкафов и выдвижное содержание',async({page})=>{
+test('прокрутка узкой галереи и выдвижное содержание',async({page})=>{
   await page.setViewportSize({width:720,height:540})
   await openGallery(page)
   const gallery=page.locator('.case-gallery')
-  const ribbon=page.getByRole('navigation',{name:'Шкафы'})
-  const first=ribbon.getByRole('button',{name:'Шкаф Кабинет натуралиста'})
-  const last=ribbon.getByRole('button',{name:'Шкаф Кабинет трав'})
+  await expect(page.getByRole('navigation',{name:'Шкафы'})).toHaveCount(0)
   const wide=page.getByRole('button',{name:catalog.books[0].title,exact:true})
   const narrow=page.getByRole('button',{name:catalog.books[1].title,exact:true})
   await expect(page.getByRole('heading',{name:'Великая библиотека'})).toHaveAttribute('tabindex','-1')
   await expect(page.locator('.collection-tools')).toHaveCSS('height','48px')
-  await expect(ribbon).toBeVisible()
   expect(await gallery.evaluate(wall=>{
     const cabinets=Array.from(wall.querySelectorAll('.bookcase'))
     return {fits:wall.scrollWidth===wall.clientWidth,rows:new Set(cabinets.map(c=>c.getBoundingClientRect().bottom)).size}
   })).toEqual({fits:true,rows:4})
-  for(const motion of ['no-preference','reduce'] as const){
-    await page.emulateMedia({reducedMotion:motion})
-    await last.click()
-    await expect(last).toHaveAttribute('aria-current','location')
-    await first.click()
-    await expect(first).toHaveAttribute('aria-current','location')
-  }
+  await gallery.evaluate(wall=>{wall.scrollTop=wall.scrollHeight})
+  await expect(gallery.locator('.bookcase').last()).toBeInViewport()
+  await gallery.evaluate(wall=>{wall.scrollTop=0})
+  await expect(gallery.locator('.bookcase').first()).toBeInViewport()
   await expect(gallery.locator('.bookcase').first().locator('.carving')).toBeHidden()
   const wideTitle=wide.locator('.spine-title')
   await expect(wideTitle).toHaveCSS('white-space','normal')

@@ -4,7 +4,7 @@ test('четыре помещения, фокус, размеры и черно�
   await page.goto('/')
   const stage = page.getByRole('region', { name: 'Центральный зал' })
   for (const [key, name] of Object.entries({ library: 'Великая библиотека', observatory: 'Астральная обсерватория', forge: 'Кузница созидания', mastery: 'Чертог мастерства' })) {
-    const trigger = stage.locator('[data-destination="' + key + '"]')
+    const trigger = page.locator('[data-space-link="' + key + '"]')
     await trigger.click()
     const dialog = page.getByRole('region', { name, exact:true })
     await expect(dialog).toBeVisible()
@@ -39,7 +39,7 @@ test('редактирование кириллицы, оформление и �
   await page.getByRole('button',{name:'Создать шкаф',exact:true}).click()
   await page.getByLabel('Название',{exact:true}).fill('Познание')
   await page.getByRole('button',{name:'Создать',exact:true}).click()
-  await page.getByRole('button',{name:'＋ Книга'}).click()
+  await page.locator('.place-new').first().click()
   await page.getByLabel('Название',{exact:true}).fill('Практика')
   await page.getByRole('button',{name:'Создать',exact:true}).click()
   const editor = page.getByRole('textbox', { name: 'Текст редактора' })
@@ -69,25 +69,17 @@ test('редактирование кириллицы, оформление и �
   await expect(editor).toContainText('Звёздная запись')
 })
 
-test('работа без WebGL и доступ к спутнику из браузера', async ({ page }) => {
-  await page.addInitScript(() => {
-    const get = HTMLCanvasElement.prototype.getContext
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-      value: function(this: HTMLCanvasElement, id: string, ...args: unknown[]) {
-        return id.includes('webgl') ? null : Reflect.apply(get, this, [id, ...args])
-      },
-    })
-  })
+test('в Обители только нижняя навигация, спутник доступен в браузере', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Диагностика' }).click()
-  await expect(page.locator('.diagnostics')).toContainText('SVG')
-  for (const n of ['0','50','100']) await page.getByLabel('Интенсивность эффектов').selectOption(n)
+  await expect(page.locator('.stage .world')).toBeVisible()
+  await expect(page.getByRole('button')).toHaveCount(6)
+  await expect(page.locator('.dock button')).toHaveCount(6)
+  await expect(page.locator('.top, .stage').getByRole('button')).toHaveCount(0)
+  await expect(page.locator('.stage canvas, .stage [data-tool]')).toHaveCount(0)
   await page.setViewportSize({ width: 760, height: 560 })
   await page.getByRole('navigation').getByText('Спутник').click()
   await expect(page.getByRole('button',{name:'Открыть поверх окон'})).toHaveCount(0)
   await expect(page.locator('.companion-space')).toContainText('для Windows')
   await page.locator('[data-space-link=hall]').click()
-  await page.locator('.hall-settings').click()
-  await page.getByRole('button', { name: 'Диагностика' }).click()
-  await expect(page.locator('.diagnostics')).toHaveCount(0)
+  await expect(page.getByRole('button')).toHaveCount(6)
 })

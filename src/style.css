@@ -27,35 +27,26 @@ button:disabled { cursor: default; opacity: .45 }
 .crest { color: #ffd3a8; font: 37px/1 Georgia,serif; text-shadow: 0 0 16px #ff9e5a8a }
 .brand { font: 23px Georgia,serif; color: #f6e8d8; white-space: nowrap }
 .brand em { color: var(--accent); font-style: normal }
-.controls { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12px }
-.controls label { color: var(--muted) }
-.controls select { margin-left: 4px }
 .stage { position: relative; overflow: hidden; isolation: isolate; container-type: size; background: radial-gradient(ellipse,#362733,#1c1620 78%) }
-.hall-frame { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: min(100cqw,190cqh); aspect-ratio: 1440 / 850 }
-.camera, .world, .embers { position: absolute; inset: 0; width: 100%; height: 100% }
-.embers { pointer-events: none; overflow: hidden }
-.embers canvas { display: block }
+.world { position: absolute; inset: 0; width: min(100%, 210cqh); height: 100%; margin-inline: auto; pointer-events: none }
+/* In tall windows the central arch fills the scene. Keep its pedestal inside the arch. */
+@container (aspect-ratio < 1/1) {
+  .hall-sides { display: none }
+  .hall-crystal { transform: translate(720px, 408px) }
+  .hall-orbits { transform: translate(720px, 202px) }
+}
 .sky-top { stop-color: #14162d }
 .sky-bottom { stop-color: #514166 }
 .sun { opacity: .08 }
-.clouds { animation: drift 34s ease-in-out infinite alternate }
-.levitate { animation: float 5s ease-in-out infinite }
-.flame, .elemental-flame { transform-box: fill-box; transform-origin: center bottom; animation: fire 1.6s ease-in-out infinite alternate }
-.prop { cursor: pointer; transition: filter .12s }
-.prop:hover { filter: brightness(1.3) drop-shadow(0 0 6px #ffb46c85) }
-.app[data-active=false] .world *, .app[data-effects="0"] .world * { animation-play-state: paused }
+.elemental-flame { transform-box: fill-box; transform-origin: center bottom; animation: fire 1.6s ease-in-out infinite alternate }
 .scene-title { position: absolute; top: 4%; left: 3%; pointer-events: none; text-shadow: 0 2px 9px #08050b; color: #fff3de }
 .scene-title span { text-transform: uppercase; letter-spacing: .21em; font-size: 10px; color: #f4d8ad }
 .scene-title h1 { margin: 5px 0; font: clamp(25px,3.3vw,56px)/1.06 Georgia,serif; letter-spacing: -.025em }
 .scene-title p { margin: 0; font-size: 13px; color: #eee0cf }
-.hotspot { position: absolute; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; text-align: left; padding: 7px 10px; background: linear-gradient(120deg,#171722ef,#292330ee); color: #f7e9d6; font: clamp(11px,1.1vw,17px) Georgia,serif; line-height: 1.15; box-shadow: 0 5px 20px #07061177; white-space: nowrap }
-.hotspot i, .dock i, .workspace-head i { font: normal 19px Georgia,serif; color: var(--accent) }
-.hotspot small { display: block; color: #cec3cb; margin-top: 3px; font: 10px "Segoe UI",sans-serif }
+.dock i, .workspace-head i { font: normal 19px Georgia,serif; color: var(--accent) }
 .dock { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 9px; border-top: 1px solid var(--line) }
 .dock button { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; background: linear-gradient(#2e222d,#211822) }
-.diagnostics,.notice { position: absolute; left: 12px; bottom: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 5px; background: #1a1421f2; color: #f2dfc8 }
-.diagnostics { font: 12px/1.4 Consolas,monospace; pointer-events: none; max-width: min(80%,540px) }
-.diagnostics small { display: block; color: var(--muted) }
+.notice { position: absolute; left: 12px; bottom: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 5px; background: #1a1421f2; color: #f2dfc8 }
 .notice button { margin-left: 12px }
 .escape-hint { position: fixed; left: 50%; bottom: 72px; z-index: 80; transform: translateX(-50%); margin: 0; padding: 8px 16px; border: 1px solid #c9a468; border-radius: 6px; background: #1d181cf2; color: #efe6db; font-size: 13px; box-shadow: 0 6px 24px #000a; pointer-events: none }
 .app [hidden] { display:none!important }
@@ -108,17 +99,11 @@ input, textarea { background: #19151e; border: 1px solid #785c62; border-radius:
 .spirit .fire-body { padding: 0; background: radial-gradient(ellipse,#fa94353d,transparent 70%); border: 0 }
 .fire-body svg { width: 68px; height: 75px; display: block; filter: drop-shadow(0 0 4px #fcb65f77) }
 .spirit.expanded .fire-body svg { height: 52px }
-@keyframes drift { to { transform: translateX(18px) } }
-@keyframes float { 50% { transform: translateY(-4px) } }
 @keyframes fire { to { transform: scale(.94,1.06) } }
 @keyframes reveal { from { opacity: 0; transform: translateY(6px) } }
-@media(max-width: 1000px) { .hotspot { padding: 5px 7px; gap: 4px } .hotspot small { display: none } .hotspot i { font-size: 15px } }
-@media(max-width: 760px) { .top { gap: 6px; padding: 8px 10px; flex-wrap: wrap } .controls { gap: 4px } .brand { font-size: 19px } .hotspot[data-destination=forge] { margin-top: 29px } .dock { gap: 4px; flex-wrap: wrap } .dock button { padding: 5px 7px } }
-@media(prefers-reduced-motion: reduce) { *,*::before,*::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important } }
-
-.fallback-ember { position: absolute; border-radius: 50%; background: #ffd298; box-shadow: 0 0 7px 2px #ffa15a78; animation: ember-drift 7s ease-in-out infinite alternate }
-.app[data-active=false] .fallback-ember { animation-play-state: paused }
-@keyframes ember-drift { to { transform: translate(6px,-28px); opacity: .18 } }
+@media(prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
+}
 .stored-library {padding:1rem; color:var(--ink,inherit)}
 .stored-library fieldset {border:0; padding:0; min-width:0}
 .storage-bar,.storage-tools,.astral-link fieldset {display:flex;align-items:center;flex-wrap:wrap;gap:.55rem;margin:.6rem 0}
@@ -133,12 +118,7 @@ input, textarea { background: #19151e; border: 1px solid #785c62; border-radius:
 @media(max-width:620px){.dock{gap:2px;justify-content:space-around;flex-wrap:nowrap}.dock button{flex-direction:column;gap:1px;padding:4px 2px;font-size:clamp(9px,2.6vw,12px);border-color:transparent}.dock i{font-size:16px}}
 
 :root{--ui: "Segoe UI",system-ui,sans-serif;--paper-ink:#302b27;--gold-button:linear-gradient(110deg,#e9c78e,#c89551)}
-[data-reduced=true] *,[data-reduced=true] *::after,[data-reduced=true] *::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-.controls{font:13px var(--ui)}
-.controls .diagnostics-toggle{color:var(--ink-dim);background:transparent;border-color:transparent}
-.controls button,.controls select{min-height:36px}
 .companion-space p{margin:0;max-width:36ch;text-align:center;line-height:1.6}
-@media(max-width:900px){.controls button,.controls select,.hall-settings{min-height:44px}.controls{justify-content:flex-start;gap:6px}}
 
 .study .session-note{display:block;margin:8px 0 12px;color:var(--ink-dim);font:14px/1.5 var(--ui)}
 .study textarea{min-height:clamp(130px,25vh,320px);padding:16px;font-size:17px}

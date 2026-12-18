@@ -50,7 +50,7 @@
       }
     }
 
-    await wait(()=>visible('.hall-frame .world')[0],'Обитель');await shot('hall')
+    await wait(()=>visible('.stage .world')[0],'Обитель');await shot('hall')
     const navigate=async key=>{
       (await wait(()=>visible('[data-space-link='+key+']')[0],key)).click()
       await wait(()=>visible('.app[data-space='+key+']')[0],key)

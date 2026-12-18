@@ -1,4 +1,4 @@
-.hall-settings, .space-compact { display: none }
+.space-compact { display: none }
 
 .update-notice {
   position: fixed;
@@ -31,68 +31,14 @@
   .top { min-height: 52px; padding: 5px 12px; gap: 6px; flex-wrap: wrap }
   .crest { font-size: 25px }
   .brand { font-size: clamp(15px, 4.6vw, 20px) }
-  .hall-settings { display: block; margin-left: auto; font-size: 13px; min-height: 40px }
-  .controls { width: 100%; justify-content: space-between; gap: 3px }
-  .controls :is(button, select) { padding-inline: 5px; min-height: 40px }
-  .controls[data-expanded=false] { display: none }
-  .stage {
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-    background: radial-gradient(ellipse at 50% 20%, #543446, transparent 55%), #19141e;
-  }
   .scene-title {
-    position: relative;
-    order: -1;
-    inset: auto;
-    padding-top: 14px;
+    inset: 0 0 auto;
+    padding: 18px 10px 40px;
     text-align: center;
+    background: linear-gradient(#151019df, transparent);
   }
   .scene-title h1 { font-size: clamp(27px, 7.6vw, 36px); margin: 3px 0 0 }
   .scene-title p { display: none }
-  .hall-frame {
-    position: relative;
-    inset: auto;
-    transform: none;
-    width: 100%;
-    max-width: 540px;
-    margin-inline: auto;
-    aspect-ratio: auto;
-    display: flex;
-    flex-direction: column;
-    flex: 1 0 auto;
-    padding-bottom: 12px;
-  }
-  .camera {
-    position: relative;
-    height: auto;
-    aspect-ratio: 1440 / 850;
-    margin-bottom: 2px;
-    mask-image: linear-gradient(transparent, black 15%, black 78%, transparent);
-  }
-  .hotspot {
-    position: static;
-    transform: none;
-    flex: 1 0 56px;
-    max-height: 76px;
-    margin: 0 5%;
-    padding: 6px 4px;
-    border: 0;
-    border-radius: 0;
-    border-bottom: 1px solid #c794652e;
-    box-shadow: none;
-    background: transparent;
-    font-size: clamp(16px, 4.55vw, 20px);
-    gap: 12px;
-    white-space: normal;
-  }
-  .hotspot[data-destination=forge] { margin-top: 0 }
-  .hotspot:last-child { border-bottom: 0 }
-  .hotspot i { width: 34px; font-size: 26px; text-align: center; color: #f3c18a }
-  .hotspot small { display: block; color: #c8b9b7; font-size: 12px }
-  .hotspot::after { content: '›'; margin-left: auto; color: #d3a477; font-size: 24px }
-  .hotspot:active { background: #ffffff0b }
-  .diagnostics { top: 8px; bottom: auto; overflow-wrap: anywhere }
   .dock {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -120,33 +66,7 @@
   .companion-space button { min-height: 44px }
 }
 
-@media (max-width: 660px) and (orientation: portrait) and (max-height: 680px) {
-  .scene-title { padding-top: 6px }
-  .scene-title span, .hotspot small { display: none }
-  .hall-frame { padding-bottom: 0 }
-  .camera { max-width: 57dvh; align-self: center }
-  .hotspot { flex-basis: 44px; padding-block: 2px; font-size: 16px }
-}
-
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 540px), (min-width: 661px) and (max-width: 900px) and (orientation: landscape) {
   .scene-title { display: none }
-  .hall-frame { max-width: none; display: grid; grid-template-columns: 48% 1fr; padding-bottom: 0 }
-  .camera { grid-row: 1 / 6; align-self: center }
-  .hotspot { min-height: 45px; padding-block: 2px }
-  .hotspot small { display: none }
   .dock button { flex-direction: row; gap: 6px; min-height: 42px }
-}
-
-@media (min-width:661px) and (max-width:900px) {
-  .hall-frame{max-width:640px}
-  .hotspot{min-height:52px}
-  .scene-title h1{font-size:34px}
-}
-@media (min-width:661px) and (max-width:900px) and (orientation:landscape) {
-  .hall-frame{max-width:none;align-content:center}
-  .hotspot{min-height:54px;margin-top:0}
-}
-@media (min-width:901px) {
-  .hotspot[data-destination=mastery]{left:63% !important}
-  .hotspot[data-destination=forge]{left:83% !important}
 }

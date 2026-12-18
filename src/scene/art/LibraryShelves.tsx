@@ -1,7 +1,6 @@
 export function LibraryShelves() {
   return <>
-    <g className="prop prop-library" data-tool="library" transform="translate(265 530)">
-      <title>Великая библиотека — открыть собрание гримуаров</title>
+    <g transform="translate(265 530)">
       <ellipse cy="-67" rx="240" ry="245" fill="url(#light)" opacity=".56"/>
       <path d="M-198 45 V-174 Q-198 -238 0 -304 Q198 -238 198 -174 V45 Z" fill="#211820" stroke="#a78870" strokeWidth="5"/>
       <path d="M-186 38 V-173 Q-186 -228 0 -289 Q186 -228 186 -173 V38" fill="none" stroke="#d6ad83" strokeWidth="1.6" opacity=".65"/>
@@ -163,12 +162,12 @@ export function LibraryShelves() {
       <g transform="translate(-67 -101)">
         <ellipse rx="33" ry="57" fill="url(#light)"/>
         <path d="M-7 -7 H7 L4 10 H-4Z" fill="#ab7951" stroke="#e2b17f"/>
-        <path className="flame" d="M0 -26 Q12 -9 0 -5 Q-9 -9 0 -26Z" fill="#ffd596" filter="url(#glow)"/>
+        <path d="M0 -26 Q12 -9 0 -5 Q-9 -9 0 -26Z" fill="#ffd596" filter="url(#glow)"/>
       </g>
       <g transform="translate(67 -101)">
         <ellipse rx="33" ry="57" fill="url(#light)"/>
         <path d="M-7 -7 H7 L4 10 H-4Z" fill="#ab7951" stroke="#e2b17f"/>
-        <path className="flame" d="M0 -26 Q12 -9 0 -5 Q-9 -9 0 -26Z" fill="#ffd596" filter="url(#glow)"/>
+        <path d="M0 -26 Q12 -9 0 -5 Q-9 -9 0 -26Z" fill="#ffd596" filter="url(#glow)"/>
       </g>
       <path d="M-205 44 H205 L221 55 H-221Z" fill="url(#wood)" stroke="#b88d6b" strokeWidth="2"/>
     </g>

@@ -1,10 +1,8 @@
 import { useState } from 'react'
 import {desktop} from '../system/windows'
-import {useReducedMotion} from '../effects/useReducedMotion'
 import { openCompanion, activateHall, closeSpirit, dragSpirit, sizeSpirit } from '../system/windows'
 
 export function Elemental() {
-  const reduced=useReducedMotion()
   const [expanded, setExpanded] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -16,7 +14,7 @@ export function Elemental() {
     catch { setError('Размер окна недоступен') }
     finally { setBusy(false) }
   }
-  return <main data-reduced={reduced} className={'spirit ' + (expanded ? 'expanded' : '')}>
+  return <main className={'spirit ' + (expanded ? 'expanded' : '')}>
     <div className="spirit-top"><button className="fire-body" disabled={busy} onClick={toggle} aria-label={expanded ? 'Свернуть спутника' : 'Раскрыть спутника'}>
       <FireBody/></button>
       <div className="spirit-tools"><button aria-label="Закрыть спутника" onClick={() => run(closeSpirit)}>×</button>

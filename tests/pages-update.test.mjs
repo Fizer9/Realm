@@ -51,7 +51,7 @@ test('Pages updates preserve edits, offline access and other tabs', {timeout:600
   }
   await page.locator('.empty-room .primary').tap()
   await create('Стеллаж')
-  await page.locator('.collection-tools .primary').tap()
+  await page.locator('.place-new').first().tap()
   await create('Книга')
   await page.locator('.tiptap').fill('Текст')
   const other = await context.newPage()

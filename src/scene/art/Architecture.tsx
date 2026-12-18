@@ -168,7 +168,7 @@ export function Architecture() {
       <circle cx="1137" cy="188" r="1.5" opacity="0.60"/>
     </g>
     <circle className="sun" cx="1060" cy="170" r="58" fill="#ffe3b6" opacity=".85"/>
-    <g className="clouds" fill="#f5d8ce" opacity=".24">
+    <g fill="#f5d8ce" opacity=".24">
       <ellipse cx="753" cy="147" rx="142" ry="18"/>
       <ellipse cx="616" cy="290" rx="153" ry="9"/>
       <ellipse cx="617" cy="389" rx="162" ry="9"/>

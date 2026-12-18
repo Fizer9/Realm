@@ -26,7 +26,7 @@ test('размер каждого шкафа, независимые полки 
   await page.getByLabel('Название',{exact:true}).fill('Полевые заметки')
   await page.getByRole('button',{name:'Создать',exact:true}).click()
   await expect(cases.first().locator('.wood-shelf')).toHaveCount(3)
-  await page.getByRole('button',{name:'＋ Книга'}).click()
+  await page.locator('.place-new').first().click()
   await page.getByLabel('Название',{exact:true}).fill('Атлас');await page.getByLabel('Форма').selectOption('volumes')
   await page.getByRole('button',{name:'Создать',exact:true}).click()
   const covers=page.locator('.volume-cover');await expect(covers).toHaveCount(1)
@@ -128,7 +128,7 @@ test('порог, Escape, недопустимое место, ошибка за
 
 test('разделы и переход между связанными записями гримуара',async({page})=>{
   await room(page);await cabinet(page,'Наблюдения','regular')
-  await page.getByRole('button',{name:'＋ Книга'}).click()
+  await page.locator('.place-new').first().click()
   await page.getByLabel('Название',{exact:true}).fill('Полевой журнал')
   await page.getByLabel('Форма').selectOption('grimoire')
   await page.getByRole('button',{name:'Создать',exact:true}).click()
@@ -148,7 +148,7 @@ test('разделы и переход между связанными запи�
 test('предпросмотр и восстановление страницы как новой версии',async({page})=>{
   await room(page)
   await cabinet(page,'Архив','regular')
-  await page.getByRole('button',{name:'＋ Книга',exact:true}).click()
+  await page.locator('.place-new').first().click()
   const create=page.getByRole('dialog',{name:'Новая книга'})
   await create.getByLabel('Название',{exact:true}).fill('Дневник экспедиции')
   await create.getByRole('button',{name:'Создать',exact:true}).click()

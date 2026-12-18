@@ -13,7 +13,7 @@ async function start(page:Page){
   await page.locator('[data-space-link=library]').click()
   await click(page,'Создать шкаф')
   await create(page,'Архив')
-  await click(page,'＋ Книга')
+  await page.locator('.place-new').first().click()
   await create(page,'Атлас')
   await expect(page.locator('.tiptap')).toBeVisible()
 }
@@ -138,13 +138,14 @@ test('пустая книга возвращается на выбранную �
   await click(page,'Восстановить «Атлас»')
   await expect(page.locator('.tiptap')).toBeVisible()
 })
-test('системная настройка движения дополняется сохранённым выбором',async({page})=>{
-  await page.emulateMedia({reducedMotion:'no-preference'})
+test('переходы учитывают настройку движения в системе',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('/')
-  await click(page,'Меньше движения')
-  await page.reload()
-  await expect(page.locator('main')).toHaveAttribute('data-reduced','true')
-  await expect(page.locator('.clouds').first()).toHaveCSS('animation-name','none')
+  await page.locator('[data-space-link=library]').click()
+  const room=page.locator('.workspace[data-space=library]')
+  await expect(room).toHaveCSS('animation-name','none')
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await expect(room).toHaveCSS('animation-name','space-in')
 })
 
 test('creation and settings expose only the actions needed in context',async({page})=>{
@@ -155,6 +156,7 @@ test('creation and settings expose only the actions needed in context',async({pa
   await click(page,'Создать шкаф')
   await create(page,'Архив')
   await expect(page.getByRole('button',{name:'＋ Шкаф'})).toBeVisible()
+  await expect(page.locator('.collection-tools').getByRole('button',{name:'＋ Книга'})).toHaveCount(0)
   await click(page,'Действия: Архив')
   await click(page,'Название и оформление')
   const dialog=page.getByRole('dialog')

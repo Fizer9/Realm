@@ -31,11 +31,12 @@ test('коллекция, перенос мышью, переплёт, поис�
     ['Полевые заметки','scroll','pocket','#61734e','29','2'],['Течение воды','book','large','#476878','41','3']
   ]
   for(const [title,form,height,binding,w,shelf] of rows){
-    await page.getByRole('button',{name:'＋ Книга'}).click()
+    await page.locator('.place-new').nth(Number(shelf)).click()
     const dlg=page.getByRole('dialog',{name:'Новая книга'})
     await dlg.getByLabel('Название',{exact:true}).fill(title)
     await dlg.getByLabel('Форма',{exact:true}).selectOption(form)
-    await dlg.getByLabel('Место размещения').selectOption({index:Number(shelf)})
+    const chosen=await dlg.getByLabel('Место размещения').inputValue()
+    expect(chosen).toBe(await page.locator('.wood-shelf').nth(Number(shelf)).getAttribute('data-before'))
     await dlg.locator('summary').click()
     await dlg.getByLabel('Высота').selectOption(height);await dlg.getByLabel('Толщина').selectOption('manual')
     await dlg.locator('input[type=range]').fill(w);await dlg.getByLabel('Переплёт',{exact:true}).fill(binding)
