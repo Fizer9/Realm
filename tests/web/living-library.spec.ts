@@ -11,7 +11,7 @@ async function shot(page:Page,name:string){
   await page.screenshot({path:'docs/living-library/'+name+'.png',animations:'disabled'})
 }
 async function cabinet(page:Page,title:string,material='walnut'){
-  await page.getByRole('button',{name:/^(Создать шкаф|＋ Шкаф)$/}).click()
+  await page.getByRole('button',{name:'Создать шкаф',exact:true}).click()
   const dlg=page.getByRole('dialog',{name:'Новый шкаф'})
   await dlg.getByLabel('Название',{exact:true}).fill(title)
   await dlg.getByLabel('Материал').selectOption(material)

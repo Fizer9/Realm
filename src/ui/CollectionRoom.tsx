@@ -18,7 +18,6 @@ import {useCollectionDrag,zone,type Subject,type Target} from './useCollectionDr
 
 export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,onLink,linkLabel,onTrash,active,onError}:{groupId:string;setGroupId:(id:string)=>void;removeBook:(item:Item)=>void;data:Catalog;refresh:()=>Promise<Catalog>;open:(book:string,page?:string,fresh?:boolean)=>Promise<void>;onLink:()=>void;linkLabel:string;onTrash:()=>void;active:boolean;onError:(message:string)=>void}){
   const library=useLibrary()
-  const trashCount=data.trash.length+(data.discarded?.length??0)
   const [dialog,setDialog]=useState<DialogState|null>(null),[menuState,setMenu]=useState<{subject:Subject;anchor:DialogAnchor}|null>(null)
   const menu=menuState?.subject
   const collection=data.books.find(b=>b.id===groupId&&b.place.appearance?.form==='volumes')
@@ -33,7 +32,7 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
   const createIds=useRef<string[]>([])
   function add(kind:Kind,parent:string|null,volume=false){createIds.current=library.creationIds();setMenu(null);setDialog({kind,parent,volume})}
   function action(s:Subject,mode?:DialogState['mode']){setMenu(null);setDialog({...s,parent:s.item.place.parent,mode})}
-  const {drag,target,point,dragHandle,suppressClick,holdingBook}=useCollectionDrag(gallery,active&&!collection,lock,(subject,target)=>{void move(subject,target).catch(e=>onError(problem(e)))})
+  const {drag,target,point,dragHandle,suppressClick,holdingBook}=useCollectionDrag(gallery,active&&!collection,lock,(subject,target)=>{void move(subject,target).catch(e=>onError(problem(e)))},contextMenu)
   useEffect(()=>{
     if(!undo)return
     // The notice leaves on its own; the move itself stays done.
@@ -99,11 +98,9 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
   return <section className="collection-room">
     {!collection&&<nav className="collection-tools" aria-label="Управление библиотекой">
       <LibrarySearch data={data} active={active} select={select}/>
-      {!!rankedCases.length&&<button className="new-case" onClick={()=>add('case',null)}>＋ Шкаф</button>}
-      <button className="link-indicator" title={linkLabel} aria-label="Астральная связь" onClick={onLink}><Icon name="sync"/> <span>{linkLabel}</span><small>Синхр.</small></button>
-      <button className="library-trash" onClick={onTrash} aria-label={trashCount?`Корзина: ${trashCount} объектов`:'Корзина пуста'}>
+      <button className="link-indicator" title={linkLabel} aria-label="Астральная связь" onClick={onLink}><Icon name="sync"/></button>
+      <button className="library-trash" onClick={onTrash} aria-label="Корзина" title="Корзина">
         <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.25"><path d="M2.5 4h11M6 4V2h4v2M4 4l.75 10h6.5L12 4M7 6.5v5m2-5v5"/></svg>
-        <span aria-hidden="true">{trashCount}</span>
       </button>
     </nav>}
     {undo&&<div className="move-notice" role="status">Перемещено · {label(undo.subject)} <button onClick={()=>void revert()}>Отменить</button></div>}
@@ -137,7 +134,7 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
               const details=[form,pageLabels(b).count+': '+totals.pages,'Слов: '+totals.words]
               const hint=(anchor:HTMLButtonElement)=>({anchor,title:b.title,description:a.description,details})
               return <motion.div className="shelf-slot" key={b.id} layout={reduced||resizing?false:'position'} transition={{duration:reduced?0:.16}} animate={{paddingLeft:here?(drag.spineWidth??width(drag.item.place.appearance??defaults,stats.get(drag.item.id)?.words??0)):0}} {...zone('book',s.id,b.id,books[bi+1]?.id??'')}>
-                <motion.button className="shelf-book" data-id={b.id} aria-label={b.title} aria-description={[...details,a.description,spineAction,'На сенсорном экране удерживайте корешок и перетащите книгу.'].filter(Boolean).join('. ')}
+                <motion.button className="shelf-book" data-id={b.id} aria-label={b.title} aria-description={[...details,a.description,spineAction,'Удерживайте корешок и отпустите для меню или перетащите книгу.'].filter(Boolean).join('. ')}
                   onPointerEnter={e=>{if(e.pointerType!=='touch'){spineHints.current?.pointer(hint(e.currentTarget))}}}
                   onPointerLeave={()=>spineHints.current?.pointer(null)}
                   onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))spineHints.current?.focus(hint(e.currentTarget))}}
@@ -146,19 +143,20 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
                   {...dragHandle({kind:'book',item:b})}
                   onContextMenu={e=>contextMenu({kind:'book',item:b},e)}
                   onClick={e=>{if(!e.detail||!suppressClick.current)void select(b.id)}}>{volumes.length?volumes.map(v=><Binding key={v.id} a={v.place.appearance??a} collection={a} title={v.place.volumeNumber+' · '+v.title} words={stats.get(v.id)?.words}/>):<Binding a={a} title={b.title} words={stat.words}/>}</motion.button>
-                {more({kind:'book',item:b})}
               </motion.div>})}
               {drag?.kind==='book'&&target?.parent===s.id&&!target.before&&<span className="drop-end" style={{width:(drag.spineWidth??width(drag.item.place.appearance??defaults,stats.get(drag.item.id)?.words??0))}}/>}
             </ShelfSpace></div>
-            <div className="shelf-board" data-unnamed={s.title?undefined:''} onContextMenu={e=>contextMenu(subject,e)}>
+            <div className="shelf-board" onContextMenu={e=>contextMenu(subject,e)}>
               <button aria-label={`Переместить полку „${name}“`} className="drag-grip" tabIndex={-1} {...dragHandle(subject)} onClick={e=>{if(!e.detail||!suppressClick.current)action(subject,'move')}}>⠿</button>
               {s.title&&<span title={s.title}>{s.title}</span>}
-              <button className="shelf-name" title={s.title||'Добавить название'} aria-label={`Название полки „${name}“`} onClick={()=>action(subject)}/>
+              <button className="shelf-name" title={s.title||undefined} aria-label={`Название полки „${name}“`} onClick={()=>action(subject)}/>
               {more(subject)}
             </div>
           </section>})}
           {!shelves.length&&<button className="bare-shelf" onClick={()=>add('shelf',c.id)}>＋ Добавить полку</button>}
-        </div><div className="case-foot"/></section>})}</div>}
+        </div><div className="case-foot"/></section>})}
+      {!!rankedCases.length&&<button className="new-case" title="Создать шкаф" aria-label="Создать шкаф" onClick={()=>add('case',null)}>＋</button>}
+    </div>}
     {!!stranded.length&&<aside><h3>Книги без доступной полки</h3>{stranded.map(b=><button key={b.id} onClick={()=>action({kind:'book',item:b},'move')}>{b.title} · Переместить</button>)}</aside>}
     <SpineCard ref={spineHints} hidden={!active||!!(collection||drag||menu||dialog||opening)}/>
     {drag&&createPortal(<div className="drag-ghost" data-invalid={target===null?'':undefined} data-touch={drag.touchBook} aria-hidden="true" style={drag.touchBook?{left:point.x,top:point.y}:{left:point.x+10,top:point.y-30}}>{drag.kind==='book'?(drag.item.place.appearance?.form==='volumes'?ordered(data.books,drag.item.id):[drag.item]).map(v=><Binding key={v.id} a={v.place.appearance??defaults} title={v.title} words={stats.get(v.id)?.words}/>):drag.item.title}</div>,document.body)}

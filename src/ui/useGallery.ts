@@ -23,6 +23,7 @@ function arrangeGallery(wall:HTMLElement,scenery:HTMLElement,cabinets:HTMLElemen
   })
   const contentHeight=Math.round((rows.at(-1)?.baseline??0)+foreground)
   const bottom=Math.max(wall.clientHeight,contentHeight)
+  wall.style.setProperty('--gallery-bottom',bottom+'px')
   let top=0
   for(const [index,element] of Array.from(scenery.children).entries()){
     const bay=element as HTMLElement

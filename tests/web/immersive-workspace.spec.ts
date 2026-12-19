@@ -32,6 +32,9 @@ test('названия полок, одинаковые подписи, сохр
   await page.getByLabel('Название',{exact:true}).fill('Север');await page.getByRole('button',{name:'Создать',exact:true}).click()
   const boards=page.locator('.shelf-board')
   await expect(boards).toHaveCount(2);await expect(boards.locator('span')).toHaveCount(0)
+  await boards.first().hover()
+  expect(await boards.first().evaluate(el=>getComputedStyle(el,'::before').content)).toBe('none')
+  await expect(boards.first().locator('.shelf-name')).not.toHaveAttribute('title')
   const first=page.locator('.wood-shelf').first()
   const height=(await first.boundingBox())!.height
   await page.getByRole('button',{name:'Действия: Север'}).click()
