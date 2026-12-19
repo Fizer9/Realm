@@ -66,10 +66,33 @@ export function useGallery(cases:Item[],collection?:Item){
     // Refresh row offsets before the first animation frame can use the old
     // translations on the newly wrapped flex rows.
     window.addEventListener('resize',layout)
+    // A horizontal swipe on the frame skips to the neighbouring case.
+    // Leave overflow scrolling and press-and-hold gestures to the shelf.
+    let swipe:{cabinet:HTMLElement;x:number;y:number}|undefined
+    const start=(e:TouchEvent)=>{
+      swipe=undefined
+      if(e.touches.length!==1||!matchMedia('(max-width:660px)').matches||!(e.target instanceof Element))return
+      if(e.target.closest('button,.shelf-space'))return
+      const cabinet=e.target.closest<HTMLElement>('.bookcase')
+      if(cabinet)swipe={cabinet,x:e.touches[0].clientX,y:e.touches[0].clientY}
+    }
+    function end(e:TouchEvent){
+      if(!swipe)return
+      const {cabinet,x,y}=swipe
+      swipe=undefined
+      const finger=e.changedTouches[0],dx=finger.clientX-x
+      if(Math.abs(dx)<55||Math.abs(dx)<2*Math.abs(finger.clientY-y))return
+      const next=cabinets[cabinets.indexOf(cabinet)+(dx<0?1:-1)]
+      next?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+    }
+    wall.addEventListener('touchstart',start,{passive:true})
+    wall.addEventListener('touchend',end,{passive:true})
     const observer=new ResizeObserver(layout)
     observer.observe(wall)
     for(const cabinet of cabinets)observer.observe(cabinet)
     return ()=>{
+      wall.removeEventListener('touchstart',start)
+      wall.removeEventListener('touchend',end)
       window.removeEventListener('resize',layout)
       observer.disconnect();clearTimeout(timer);setResizing(false)
     }

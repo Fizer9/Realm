@@ -2,6 +2,7 @@ import {useLibrary,useLibraryState,problem,copyText} from './library'
 import {canOwnPages,type Meta} from '../domain/catalog'
 import {serialize} from '../formats/markdown'
 import {locationOf,pageLabels} from './collectionLabels'
+import {Icon} from './Icon'
 import { useState,useEffect } from 'react'
 import type { Room } from '../navigation/rooms'
 const stars = [
@@ -47,7 +48,7 @@ export function RoomStudy({ room, value, update, active, open }: { active:boolea
     </svg>{stars.map((s,i) => <button key={s.name} aria-pressed={i === star} style={{ left: s.x / 4.8 + '%', top: s.y / 1.7 + '%' }} onClick={() => setStar(i)}>{s.name}</button>)}</div>
     <p>{stars[star].detail}</p></div>
   const forge = room === 'forge'
-  return <div className="study"><span className="study-mark" aria-hidden="true">{forge ? '✦' : '♜'}</span>
+  return <div className="study"><span className="study-mark" aria-hidden="true"><Icon name={room}/></span>
     <label htmlFor={room+'-draft'}>{forge ? 'Какой результат хочешь создать?' : 'Что теперь получается делать самостоятельно?'}</label>
     <small className="session-note">Черновик исчезнет при перезагрузке. Сохраните его как страницу книги.</small>
     <textarea disabled={busy} id={room+'-draft'} value={value} onChange={e => {update(e.target.value);setCopied(false);setSaved(undefined)}} placeholder={forge ? 'Например, проверить одну интеграцию Moodle…' : 'Опиши навык и пример его применения…'}/>

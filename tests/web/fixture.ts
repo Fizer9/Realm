@@ -9,7 +9,7 @@ export const test=base.extend<{packagedSite:void}>({
   packagedSite:[async({context},use)=>{
     if(process.env.REALM_TEST_DIST==='1'){
       const root=resolve('dist')
-      const types:Record<string,string>={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png'}
+      const types:Record<string,string>={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp'}
       await context.route('http://127.0.0.1:1420/**',async route=>{
         const name=new URL(route.request().url()).pathname
         const file=resolve(root,'.'+(name==='/'?'/index.html':name))

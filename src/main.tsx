@@ -4,6 +4,7 @@ import { StrictMode, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
 import './mobile.css'
+import './ui/realm.css'
 
 const companion = new URLSearchParams(location.search).get('window') === 'companion'
 document.documentElement.classList.toggle('companion-window', companion)

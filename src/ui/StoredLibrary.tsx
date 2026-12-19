@@ -6,6 +6,8 @@ import {useLibraryHistory} from '../navigation/useLibraryHistory'
 import {CollectionRoom} from './CollectionRoom'
 import {LibraryDialog} from './LibraryDialog'
 import {pageLabels} from './collectionLabels'
+import {Icon} from './Icon'
+import {ReadingSettings,useReadingSettings} from './ReadingSettings'
 import {BookReader} from './BookReader'
 import {DeleteBook,Trash} from './Trash'
 import type {Item} from '../domain/collection'
@@ -40,6 +42,7 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
   const [remove,setRemove]=useState<Item|null>(null)
   const [undo,setUndo]=useState<{kind:'book'|'page';id:string;title:string}|null>(null)
   const [section,setSection]=useState('')
+  const reading=useReadingSettings()
   const [focusMode,setFocusMode]=useState(false)
   const [narrow,setNarrow]=useState(narrowReader.matches)
   const [toc,setToc]=useState(!narrowReader.matches),[trash,setTrash]=useState(false),[tools,setTools]=useState(false)
@@ -194,19 +197,21 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
     {catalog&&<div className="room-view" hidden={!!book||link}><CollectionRoom groupId={groupId} setGroupId={setGroupId} removeBook={item=>{setError('');setRemove(item)}} data={catalog} refresh={refresh} open={reload} active={active&&!book&&!link} onLink={openLink} linkLabel={syncing?'Синхронизация…':linkLabel} onTrash={()=>setTrash(true)} onError={setError}/></div>}
     {link?<div className="connection-view"><button disabled={syncing} onClick={closeLink}>← Вернуться в библиотеку</button>
       <AstralLink historyLabel={labels.history} titles={new Map([...(catalog?.pages??[]),...(catalog?.books??[]),...(catalog?.shelves??[]),...(catalog?.cases??[])].map(i=>[i.id,i.title]))} page={entry?.meta.id} changed={changed} synchronize={synchronize} restore={restore} session={session} setSession={setSession} busy={syncing} setWorking={setSyncing}/></div>:
-    selected&&<div className="reader" data-focus-mode={focusMode} data-form={selected.place.appearance?.form}><header className="reader-nav">
-      <button title="Вернуться к шкафу" aria-label={selected.place.appearance?.form==='volume'?'Вернуться к собранию':'Вернуться к шкафу'} disabled={busy} onClick={back}>←</button>
+    selected&&<div className="reader" style={reading.style} data-night={reading.settings.night} data-focus-mode={focusMode} data-form={selected.place.appearance?.form}><header className="reader-nav">
+      <button title="Вернуться к шкафу" aria-label={selected.place.appearance?.form==='volume'?'Вернуться к собранию':'Вернуться к шкафу'} disabled={busy} onClick={back}><Icon name="back"/></button>
       {focusMode?<button className="end-focus" onClick={()=>setFocusMode(false)}>Выйти</button>:<h3 title={selected.title}>{selected.title}</h3>}<small role="status" title={note.text} data-tone={note.tone||undefined}>{note.tone&&<i className="status-dot" aria-hidden="true"/>}{note.tone==='saved'&&<span aria-hidden="true">✓ </span>}{narrow&&note.tone==='saved'?'Сохранено':note.text}</small>
-      <button ref={tocToggle} aria-label="Содержание" aria-pressed={showToc} onClick={()=>setToc(!toc)}>☰</button>
-      <button aria-label={labels.actions} onClick={()=>setTools(true)}>⋯</button></header>
+      <button ref={tocToggle} aria-label="Содержание" title="Содержание" aria-pressed={showToc} onClick={()=>setToc(!toc)}><Icon name="contents"/></button>
+      <button title={labels.actions} aria-label={labels.actions} onClick={()=>setTools(true)}><Icon name="more"/></button></header>
       <BookReader selected={selected} pages={pages} draft={draft} busy={busy} showToc={showToc}
         open={id=>void work(()=>reload(book,id))} create={newPage} links={()=>setAction('links')}
         onPaperClick={()=>{if(narrow&&toc)setToc(false)}}/>
     </div>}
     {!catalog&&!error&&<><p className="sr-only" role="status">Открывается библиотека…</p><div className="library-skeleton" aria-hidden="true"><i/><i/><i/></div></>}
+    {action==='reading'&&<ReadingSettings reading={reading} close={()=>setAction('')}/>}
     {tools&&<LibraryDialog title={labels.actions} onClose={()=>setTools(false)}><div className="object-menu">
       <div className="page-context"><small>Книга · {selected?.title}</small><strong>{title}</strong><small>{note.tone==='saved'?'Сохранено на устройстве':note.text} · {syncing?'Синхронизация…':linkLabel}</small></div>
       <button onClick={()=>{setTools(false);setFocusMode(!focusMode);setToc(focusMode&&!narrow)}}>{focusMode?'Выйти из режима письма':'Режим письма'}</button>
+      <button onClick={()=>{setTools(false);setAction('reading')}}>Вид страницы <Icon name="type"/></button>
       {entry&&!showToc&&<button onClick={()=>{setTools(false);newPage()}}>{labels.create}</button>}
       {entry&&<>
       <button onClick={()=>service(async()=>setHistory(await library.history({id:entry.meta.id})))}>История версий</button>

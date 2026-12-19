@@ -1,4 +1,4 @@
-type Key = 'lastPage'
+type Key = 'lastPage'|'reading'
 
 export function preference(key:Key) {
   try { return localStorage.getItem('realm.'+key) }

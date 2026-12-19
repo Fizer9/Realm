@@ -41,7 +41,7 @@ export function SpineCard({ref,hidden}:{ref:Ref<SpineHints>;hidden:boolean}){
   </div>,document.body)
 }
 
-export function ShelfSpace({children,onAdd,label,empty}:{children:React.ReactNode;onAdd:()=>void;label:string;empty:boolean}){
+export function ShelfSpace({children,onAdd,label,empty,ornament}:{children:React.ReactNode;onAdd:()=>void;label:string;empty:boolean;ornament:number}){
   const ref=useRef<HTMLDivElement>(null),[overflow,setOverflow]=useState(false)
   useEffect(()=>{const el=ref.current!;const check=()=>setOverflow(el.scrollWidth>el.clientWidth+1)
     const ro=new ResizeObserver(check);ro.observe(el);for(const child of el.children)ro.observe(child);check();return ()=>ro.disconnect()},[children])
@@ -53,6 +53,8 @@ export function ShelfSpace({children,onAdd,label,empty}:{children:React.ReactNod
     if(current<0)return
     e.preventDefault()
     spines[current+(e.key==='ArrowLeft'?-1:1)]?.focus()
-  }}>{children}<button className="place-new" data-empty={empty} onClick={onAdd} title={addLabel} aria-label={addLabel}>＋</button></div>
+  }}>{children}<button className="place-new" data-empty={empty} onClick={onAdd} title={addLabel} aria-label={addLabel}>＋</button>
+    <span className="keepsake" data-ornament={ornament} aria-hidden="true"/>
+  </div>
   {overflow&&<small className="shelf-overflow" title="Прокрутите ряд, измените толщину или добавьте полку.">Полка заполнена <span aria-hidden="true">↔</span><span className="sr-only"> Прокрутите ряд, измените толщину или добавьте полку.</span></small>}</>
 }

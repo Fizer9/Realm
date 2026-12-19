@@ -6,6 +6,7 @@ import {desktop} from '../system/windows'
 import {useGallery} from './useGallery'
 import {ShelfSpace,SpineCard,spineAction,type SpineHints} from './ShelfSpace'
 import {LibrarySearch} from './LibrarySearch'
+import {Icon} from './Icon'
 import {bookLocation,type Catalog} from '../domain/catalog'
 import {escapeLayers,useEscape} from '../navigation/useSpaces'
 import {useReducedMotion} from '../system/useReducedMotion'
@@ -98,8 +99,8 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
   return <section className="collection-room">
     {!collection&&<nav className="collection-tools" aria-label="Управление библиотекой">
       <LibrarySearch data={data} active={active} select={select}/>
-      {!!rankedCases.length&&<button onClick={()=>add('case',null)}>＋ Шкаф</button>}
-      <button className="link-indicator" title={linkLabel} aria-label="Астральная связь" onClick={onLink}>⇅ <span>{linkLabel}</span><small>Синхр.</small></button>
+      {!!rankedCases.length&&<button className="new-case" onClick={()=>add('case',null)}>＋ Шкаф</button>}
+      <button className="link-indicator" title={linkLabel} aria-label="Астральная связь" onClick={onLink}><Icon name="sync"/> <span>{linkLabel}</span><small>Синхр.</small></button>
       <button className="library-trash" onClick={onTrash} aria-label={trashCount?`Корзина: ${trashCount} объектов`:'Корзина пуста'}>
         <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.25"><path d="M2.5 4h11M6 4V2h4v2M4 4l.75 10h6.5L12 4M7 6.5v5m2-5v5"/></svg>
         <span aria-hidden="true">{trashCount}</span>
@@ -124,7 +125,7 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
           return <section key={s.id} className="wood-shelf" aria-labelledby={'library-shelf-'+s.id} data-target={drag?.kind==='shelf'&&target?.before===s.id} {...zone('shelf',c.id,s.id,shelves[si+1]?.id??'')}>
             <h4 className="sr-only" id={'library-shelf-'+s.id}>{name}</h4>
             <div className="shelf-drop" {...zone('book',s.id)} data-target={drag?.kind==='book'&&target?.parent===s.id}>
-            <ShelfSpace label={name} empty={!books.length} onAdd={()=>add('book',s.id)}>{books.map((b,bi)=>{
+            <ShelfSpace label={name} empty={!books.length} ornament={(ci*2+si)%4} onAdd={()=>add('book',s.id)}>{books.map((b,bi)=>{
               const a=b.place.appearance??defaults, stat=stats.get(b.id)??{words:0,pages:0}
               const here=target?.parent===s.id&&target.before===b.id&&drag?.kind==='book'
               const volumes=a.form==='volumes'?ordered(data.books,b.id):[]

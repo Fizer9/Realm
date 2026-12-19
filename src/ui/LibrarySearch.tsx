@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import type {Catalog,Meta} from '../domain/catalog'
-import {preference,setPreference} from '../system/preferences'
+import {setPreference} from '../system/preferences'
+import {recentReading} from './RecentReading'
 import {escapeLayers,useEscape} from '../navigation/useSpaces'
 import {locationOf,pageLabels,forms} from './collectionLabels'
 
@@ -37,11 +38,19 @@ export function LibrarySearch({data,active,select}:Props){
       return rows.filter(p=>!q||highlight.test(p.title))
     })
   },[searchOpen,data,q])
-  let recent:Meta|undefined
-  if(searchOpen&&!q){
-    const id=preference('lastPage')
-    recent=data.pages.find(p=>p.id===id&&data.books.some(b=>b.id===p.grimoireId))
-  }
+  const recent=searchOpen&&!q?recentReading(data)?.page:undefined
+  useEffect(()=>{
+    if(!active)return
+    function shortcut(e:KeyboardEvent){
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){
+        e.preventDefault()
+        searchInput.current?.focus()
+        setHints(true)
+      }
+    }
+    document.addEventListener('keydown',shortcut)
+    return ()=>document.removeEventListener('keydown',shortcut)
+  },[active])
   const [forgotten,setForgotten]=useState('')
   function searchKeys(e:React.KeyboardEvent<HTMLDivElement>){
     if(e.nativeEvent.isComposing)return

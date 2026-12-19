@@ -34,6 +34,24 @@ async function touchLibrary(page:Page) {
   return {touch,hold,ghost,rows:page.locator('.shelf-drop'),books:page.locator('.shelf-book')}
 }
 
+test('горизонтальный жест по табличке переходит к соседнему шкафу',async({page})=>{
+  const {touch,books}=await touchLibrary(page)
+  await page.locator('.new-case').tap()
+  const dialog=page.getByRole('dialog')
+  await dialog.getByLabel('Название',{exact:true}).fill('Архив')
+  await dialog.getByRole('button',{name:'Создать',exact:true}).tap()
+  await expect(dialog).toBeHidden()
+  const gallery=page.locator('.case-gallery'),labels=gallery.locator('.case-crown h3')
+  await gallery.evaluate(el=>el.scrollTop=0)
+  await expect(labels.first()).toBeInViewport()
+  await touch('touchStart',labels.first(),.95)
+  await touch('touchMove',labels.first(),.05)
+  await touch('touchEnd')
+  await expect(labels.first()).not.toBeInViewport()
+  await expect(labels.last()).toBeInViewport()
+  await expect(books.first()).toHaveAccessibleName('Север')
+})
+
 test('удержание корешка, порядок книг, отмена и перенос между полками', async ({page})=>{
   const {touch,hold,ghost,rows,books}=await touchLibrary(page)
   await hold(books.first())

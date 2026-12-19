@@ -28,45 +28,12 @@
     grid-template-columns: minmax(0, 1fr);
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   }
-  .top { min-height: 52px; padding: 5px 12px; gap: 6px; flex-wrap: wrap }
-  .crest { font-size: 25px }
-  .brand { font-size: clamp(15px, 4.6vw, 20px) }
-  .scene-title {
-    inset: 0 0 auto;
-    padding: 18px 10px 40px;
-    text-align: center;
-    background: linear-gradient(#151019df, transparent);
-  }
-  .scene-title h1 { font-size: clamp(27px, 7.6vw, 36px); margin: 3px 0 0 }
-  .scene-title p { display: none }
-  .dock {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    padding: 5px 3px calc(5px + env(safe-area-inset-bottom));
-    gap: 1px;
-  }
-  .dock button {
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-    min-height: 52px;
-    padding: 3px 0;
-    font: 500 clamp(10px, 2.8vw, 12px)/1.2 system-ui, sans-serif;
-    background: transparent;
-    border-color: transparent;
-  }
   .space-name:has(+ .space-compact) { display: none }
   .space-compact { display: inline }
-  .dock i { font-size: 21px; line-height: 1.15 }
   .workspace-head { padding: 12px 16px }
   .workspace-head h1 { font-size: 20px }
   .study textarea { font-size: 16px }
   .star-map { margin-bottom: 42px }
   .star-map button { min-height: 40px; padding: 3px 6px }
   .companion-space button { min-height: 44px }
-}
-
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 540px), (min-width: 661px) and (max-width: 900px) and (orientation: landscape) {
-  .scene-title { display: none }
-  .dock button { flex-direction: row; gap: 6px; min-height: 42px }
 }

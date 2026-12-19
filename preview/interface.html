@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Realm · Interface preview</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#121116;color:#f6f4fc;font:14px/1.45 "Segoe UI",Arial,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0;transition:color .18s,background-color .18s,transform .2s,box-shadow .2s}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+svg{width:21px;height:21px;flex:none}
+h1,h2,p{margin:0}
+[hidden]{display:none!important}
+#preview{display:flex;align-items:center;justify-content:space-between;padding:10px 2.5vw;gap:8px;background:#131318;border-bottom:1px solid #ffffff1c;position:relative;z-index:3;font-size:13px}
+#preview strong{display:flex;align-items:center;gap:10px;font-weight:500;color:#d8d6e0}
+#choices{display:flex;gap:3px;background:#202026;border-radius:12px;padding:4px}
+#choices button{padding:10px 16px;line-height:18px;color:#bbb9c4;border-radius:9px}
+#choices button:hover,#choose:hover{background:#ffffff10;color:white}
+#choices [aria-pressed=true]{color:white;background:#393941;box-shadow:0 1px 4px #0004,inset 0 0 0 1px #ffffff13}
+#choices i{width:16px;height:16px;border-radius:50%;background:linear-gradient(135deg,#594689 45%,#cfb4ff 47%);border:1px solid #ffffff33;position:relative}
+#choices button:nth-child(2) i{background:linear-gradient(135deg,#9d4830 45%,#ffbb72 47%)}
+#choices button:nth-child(3) i{background:linear-gradient(135deg,#59807b 45%,#faf1d7 47%)}
+#choices .picked i:after{content:"";position:absolute;right:-4px;top:-4px;width:6px;height:6px;border:1px solid #15151a;background:white;border-radius:50%}
+#choose{border:1px solid #ffffff36;border-radius:9px;padding:9px 14px;min-width:136px}
+#choose svg,#preview strong svg{width:17px;height:17px}
+#choose[aria-pressed=true]{background:#e4dfff;color:#282133}
+body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+#realm{
+ --ink:#fff9f1;--gold:#efd29f;--muted:#cec8db;--edge:#e6d1ff33;--base:#100e21;--glass:#19162c9e;
+ --surface:#211d36;--hover:#dfcbff15;--rad:19px;--pad:5vw;--foot:125px;
+ background:var(--base);color:var(--ink);isolation:isolate;position:relative;flex:1;display:flex;flex-direction:column;
+}
+#realm[data-theme="1"]{
+ --ink:#fff2d5;--gold:#ffcf81;--muted:#e9cdb7;--edge:#ecb25c61;--base:#160e12;--glass:#221413ab;--surface:#2e1d1a;--hover:#ffbb621c;--rad:3px;--foot:68px;
+}
+#realm[data-theme="2"]{
+ --ink:#203f3c;--gold:#87602e;--muted:#49615b;--edge:#30534938;--base:#f6f3eb;--glass:#fffdf5bb;--surface:#fffdf6;--hover:#345f5411;--rad:10px;--foot:75px;
+}
+.art{position:absolute;inset:0;overflow:hidden;z-index:-2;pointer-events:none}
+canvas,.art:after{position:absolute;inset:0;width:100%;height:100%}
+.art:after{content:"";background:linear-gradient(90deg,#0d0b1fdf,#100d2399 32%,transparent 64%),linear-gradient(0deg,#0c0a1b85,transparent 26%)}
+[data-theme="1"] .art:after{background:linear-gradient(90deg,#10090dbc,#1b0b0ca8 30%,transparent 63%),linear-gradient(#170d125c,transparent 25%,transparent 75%,#10080dc9)}
+[data-theme="1"] .art{inset:14px;outline:1px solid #ffde962f;outline-offset:-8px}
+[data-theme="2"] .art{inset:15% 7vw 7% 53%;border-radius:50% 50% 3px 3px / 39% 39% 3px 3px;outline:1px solid #a789568a;outline-offset:9px}
+[data-theme="2"] .art:after{background:#e2d6b008}
+.art.dim:after{background:color-mix(in srgb,var(--base) 78%,transparent);backdrop-filter:blur(10px)}
+[data-theme="2"] .art.dim{display:none}
+header{padding:24px var(--pad);display:flex;align-items:center;justify-content:space-between;gap:14px}
+.brand{display:flex;align-items:center;gap:13px;font:23px Georgia,serif;letter-spacing:.19em}
+.brand svg{width:37px;height:42px;color:var(--gold)}
+.tools{display:flex;gap:10px;align-items:center}
+.tools button,.round{min-width:42px;height:42px;font-size:13px;font-weight:500;border-radius:50%}
+.tools button:hover,.round:hover,.row:hover{background-color:var(--hover)}
+.tools .find{border:1px solid var(--edge);background:var(--glass);padding:0 15px;border-radius:30px;gap:12px}
+.tools .find:hover{background:var(--surface)}
+.find svg{width:18px}
+kbd{font-family:inherit;font-size:11px;color:var(--muted);border:1px solid var(--edge);padding:1px 5px;border-radius:5px}
+main{flex:1;display:flex;align-items:center;padding:34px var(--pad) var(--foot);min-width:0}
+.hero{margin-left:4vw;padding:28px 0 43px}
+.eyebrow,.label{font-size:11px;text-transform:uppercase;color:var(--gold);letter-spacing:.22em;font-weight:600;display:flex;gap:13px;align-items:center}
+.eyebrow:before{content:"";width:46px;height:1px;background:currentColor}
+.eyebrow:after{content:"";width:6px;height:6px;transform:rotate(45deg);background:currentColor;order:-1;margin-right:-12px}
+h1,h2,.serif{font:normal 40px/1.08 Georgia,"Times New Roman",serif;letter-spacing:-.025em}
+.hero h1{font-size:clamp(68px,min(7.6vw,12vh),130px);line-height:1.01;margin:26px 0 44px;letter-spacing:-.045em}
+h1 em{font-weight:400;color:var(--gold)}
+.glass,nav{background:var(--glass);border:1px solid var(--edge);box-shadow:0 16px 44px #08051c24,inset 0 1px 0 #ffffff07;backdrop-filter:blur(22px);border-radius:var(--rad)}
+.resume{padding:15px 20px 15px 15px;display:flex;gap:18px;text-align:left;width:min(390px,100%);justify-content:flex-start}
+.resume:hover{transform:translateY(-4px);background-color:var(--surface);box-shadow:0 15px 45px #08041155}
+.resume .label{font-size:10px;letter-spacing:.16em}
+.resume b{display:block;font:21px/1.2 Georgia,serif;margin:6px 0}
+.resume small,.sub{font-size:13px;color:var(--muted)}
+.resume>svg{margin-left:auto;color:var(--gold);transition:transform .2s}
+.resume:hover>svg{transform:translateX(4px)}
+.cover{width:62px;height:85px;flex:none;background:linear-gradient(90deg,#0005,#fff1 6%,#0005 10%,transparent 12%,#0002),var(--leather);border-radius:3px 6px 6px 3px;border:1px solid #f7d69466;box-shadow:2px 5px 12px #0004,inset 0 -3px 0 #efce997a;display:grid;place-items:center;padding:6px 5px 8px 8px}
+.cover svg{width:100%;height:100%;border:1px solid #eac58688;color:#f6d39b}
+nav{display:flex;align-items:stretch;gap:4px;position:absolute;bottom:26px;left:50%;transform:translateX(-50%);padding:7px;border-radius:24px}
+nav button{width:clamp(97px,8.25vw,137px);flex-direction:column;gap:6px;font-size:13px;position:relative;padding:12px 2px;color:var(--muted);border-radius:17px}
+nav svg{width:25px;height:25px;transition:transform .22s}
+nav button:hover{background:var(--hover);color:var(--ink)}
+nav button:hover svg{transform:translateY(-2px)}
+nav [aria-current]{background:#f3ce9218;color:var(--gold);box-shadow:inset 0 0 0 1px #f1dbb52e}
+.short{display:none}
+[data-theme="1"] .hero h1{font-variant:small-caps;letter-spacing:.005em;font-size:clamp(62px,min(7vw,11vh),122px);text-shadow:0 4px 25px #1808089c}
+[data-theme="1"] h1 em{font-style:normal}
+[data-theme="1"] .resume{border-width:1px 0;background:linear-gradient(90deg,#1b0d0e99,transparent)}
+[data-theme="1"] nav{top:52%;bottom:auto;left:3.6vw;transform:translateY(-50%);flex-direction:column;border-radius:3px;gap:1px;padding:4px}
+[data-theme="1"] nav button{border-radius:2px;width:94px;padding:clamp(5px,1.2vh,15px) 0}
+[data-theme="1"] main{padding-left:calc(5vw + 104px);min-height:500px}
+[data-theme="1"] .hero{margin-left:3vw}
+[data-theme="1"] .find{border-radius:3px}
+[data-theme="2"] nav{top:24px;bottom:auto;background:none;box-shadow:none;border:0;padding:0;gap:1.4vw;backdrop-filter:none}
+[data-theme="2"] nav button{box-shadow:none;width:auto;padding:12px 3px;border-radius:0;border-bottom:2px solid transparent}
+[data-theme="2"] nav [aria-current]{background:none;border-color:currentColor}
+[data-theme="2"] nav svg,[data-theme="2"] .find span,[data-theme="2"] kbd{display:none}
+[data-theme="2"] .find{padding:0;background:none}
+[data-theme="2"] .hero h1{font-size:clamp(60px,6.65vw,125px);margin-bottom:60px}
+[data-theme="2"] .resume{padding:20px 0;border-width:1px 0;border-radius:0;background:none;box-shadow:none}
+[data-theme="2"] .glass{box-shadow:none}
+.room{width:min(100%,940px);margin:auto}
+.heading,.bar{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.heading{margin-bottom:24px}
+.heading h1,.panel h1{margin-top:10px;font-size:clamp(36px,4.2vw,69px)}
+.segment{display:flex;gap:4px;padding:4px;border:1px solid var(--edge);border-radius:var(--rad);background:var(--glass)}
+.segment button{border-radius:calc(var(--rad) * .7);padding:10px}
+.segment [aria-pressed=true]{background:var(--surface);color:var(--gold);box-shadow:0 1px 6px #0002}
+/* The two bookcases share a gallery. Each piece has its own finish. */
+#realm:has(.gallery) .art.dim:after{background:linear-gradient(90deg,#0d0b20ed,#21163399 62%,#100e22c9);backdrop-filter:blur(5px)}
+#realm[data-theme="1"]:has(.gallery) .art.dim:after{background:#150c12aa;backdrop-filter:blur(6px)}
+.room:has(.gallery){width:min(100%,980px);--bay:clamp(148px,calc(50dvh - 231px),235px)}
+.room .heading h1{font-size:clamp(32px,3.2vw,48px);margin-top:5px}
+.room .heading{margin-bottom:12px}
+.library-tools{display:flex;gap:10px;align-items:center}
+.library-action,.confirm{padding:10px 15px;min-height:44px;border:1px solid var(--edge);border-radius:calc(var(--rad) * .75);background:var(--glass)}
+.library-action svg{width:18px}
+.library-action:hover,.pager button:enabled:hover{background:var(--surface)}
+.library-action.new,.confirm{color:#2c1d16;background:#eed3a5;border-color:#fff4d291}
+.library-action.new:hover,.confirm:hover{background:#ffe6bd}
+.gallery{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:4%;padding:12px 1.8% 24px;scroll-padding-inline:1.8%;scrollbar-width:none}
+.gallery::-webkit-scrollbar{display:none}
+.cabinet{
+ --timber:linear-gradient(180deg,var(--shine),var(--wood) 20%,var(--dark) 84%,var(--wood));
+ --grain:repeating-linear-gradient(1deg,#ffcf7912 0px,transparent 1px 4px,#08010c29 5px,transparent 6px 8px);
+ scroll-snap-align:start;flex:0 0 48%;min-width:0;position:relative;
+ padding-inline:2.45%;isolation:isolate;background:linear-gradient(90deg,var(--dark),var(--wood) 50%,var(--dark));
+ box-shadow:0 14px 19px #08010b59;container-type:inline-size
+}
+.cabinet:only-child{margin:auto}
+[data-finish="0"]{--wood:#78442c;--dark:#321812;--shine:#bd794a;--glow:#ffaa52}
+[data-finish="1"]{--wood:#45324d;--dark:#1d1224;--shine:#94708a;--glow:#d698ff}
+[data-finish="2"]{--wood:#366161;--dark:#102527;--shine:#90a997;--glow:#94e9db}
+.crown,.plinth,.board{position:relative;background:var(--grain),var(--timber);border-block:1px solid #dba3639c;box-shadow:0 3px 5px #0b030a91;z-index:1}
+.crown,.plinth{margin-inline:-8%;height:51px;display:flex;align-items:center;justify-content:center;border-radius:4px}
+.crown:before,.plinth:before{content:"";position:absolute;inset:-7px -4px auto;height:8px;border-radius:4px;background:var(--timber);box-shadow:0 1px 0 #eec07966,0 3px 4px #10041255}
+.crown:after{content:"";position:absolute;left:7%;right:7%;height:4px;border-block:1px solid #efbb6e88;z-index:-1}
+.plaque{background:linear-gradient(90deg,#1c101577,var(--dark),#1c101577),var(--wood);border:1px solid #ca9c5e;color:#ffdfa7;box-shadow:0 2px 5px #12040799,inset 0 0 0 2px #21121c88;border-radius:5px;font:20px Georgia,serif;min-width:48%;max-width:83%;padding:5px 14px;min-height:36px}
+.plaque span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plaque:hover{color:white;border-color:#ffdfa7}
+.plaque svg{width:14px;height:14px}
+.plaque svg:first-child{fill:currentColor;width:16px;height:16px}
+.jamb{position:absolute;top:42px;bottom:17px;width:5.4%;left:0;background:linear-gradient(90deg,var(--dark),var(--shine) 15%,var(--wood) 27%,var(--dark) 39%,var(--wood) 49% 65%,var(--shine) 74%,var(--dark) 93%);box-shadow:2px 0 7px #10041380}
+.jamb.right{left:auto;right:0;transform:scaleX(-1)}
+.jamb:before,.jamb:after{content:"";position:absolute;height:19px;inset:10px -2px auto;background:var(--timber);border-block:3px double #f5c377aa}
+.jamb:after{top:auto;bottom:10px}
+.plinth{height:22px;margin-inline:-7%}
+.plinth:before{top:auto;bottom:-7px;box-shadow:0 6px 9px #0d031754}
+.plinth:after{content:"";width:80%;height:1px;background:linear-gradient(90deg,transparent,#ffc87e,transparent)}
+.plinth svg{position:absolute;width:16px;height:16px;color:#ffdc92;fill:var(--wood)}
+.board{height:14px;margin-inline:-1%;box-shadow:inset 0 2px 0 #ffcd8380,0 3px 8px #0d0209ad}
+.shelf{isolation:isolate;position:relative;height:var(--bay);display:flex;align-items:flex-end;gap:2px;padding-inline:4%;background:
+ radial-gradient(ellipse at 48% -8%,color-mix(in srgb,var(--glow) 34%,transparent),transparent 71%),
+ repeating-linear-gradient(90deg,#10041555 0 1px,transparent 2px 37px,#ffcd8a0b 39px,#17070b66 41px),
+ repeating-linear-gradient(89deg,#ffecbc08 0,transparent 2px 5px,#01010625 6px 7px),
+ linear-gradient(180deg,var(--dark),color-mix(in srgb,var(--wood) 56%,var(--dark)));
+ box-shadow:inset 0 12px 24px #100511ba,inset 0 -4px 9px #0901159e}
+.shelf:before{content:"";position:absolute;inset:auto 0 0;height:10px;background:linear-gradient(0deg,var(--wood),var(--dark));z-index:-1}
+.shelf:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#17061055,transparent 20% 95%,#1a06112e)}
+.shelf.target{outline:2px solid #ffdb9a;outline-offset:-3px}
+.shelf.target:after{background:#f7c79526}
+.shelf .spine{position:relative;flex:0 1 var(--thick);min-width:0;height:calc(100% - var(--cut));padding:9px 0 8px;gap:4px;justify-content:space-between;flex-direction:column;color:#ffe5af;border:1px solid #130b14ab;border-radius:5px 5px 2px 2px;
+ background:linear-gradient(90deg,#0006,#ffffff19 14%,transparent 37% 66%,#0006),linear-gradient(#ffebc811,transparent 60%,#0002),var(--leather);
+ box-shadow:inset 0 0 0 2px var(--leather),inset 0 0 0 3px #efc37e88,4px 0 6px #09020977;cursor:pointer}
+.spine svg{width:17px;height:17px}
+.shelf .spine span{writing-mode:vertical-rl;transform:rotate(180deg);font:clamp(13px,calc(var(--bay) * .081),18px) Georgia,serif;text-shadow:0 1px 3px #100310}
+.spine:after{content:"";width:72%;height:4px;border-block:1px solid #efcf8ec7}
+.spine:hover,.spine:focus-visible{transform:translateY(-7px) scale(1.025);box-shadow:0 10px 22px #0008,inset 0 0 0 2px #edc37e;z-index:2}
+.spine.lift{opacity:.45}
+.spine.before:before{content:"";position:absolute;left:-4px;top:0;bottom:0;width:3px;background:#ffe9bf;box-shadow:0 0 9px #fbc169}
+.keepsake{margin-left:auto;align-self:flex-end;width:35%;max-width:calc(var(--bay) * .8);height:90%;pointer-events:none;flex:none;overflow:visible}
+.shelf:has(.spine:nth-child(5)) .keepsake{display:none}
+.empty-shelf{font:italic 16px Georgia,serif;color:#ffdbab;align-self:center;margin:auto;padding:12px}
+.empty-shelf:hover{text-decoration:underline}
+.pager{display:flex;justify-content:center;align-items:center;gap:10px;margin-bottom:5px}
+.pager button:disabled{opacity:.35;cursor:default}
+.pager span{font-size:13px;color:var(--muted)}
+#case-form,#move-form{display:grid;gap:18px}
+dialog label{display:grid;gap:6px;min-width:0}
+dialog select{color:inherit;background:var(--surface);font:inherit;padding:12px;border:1px solid var(--edge);border-radius:9px;min-width:0;width:100%}
+.finishes{border:0;display:flex;padding:0;margin:0;gap:9px}
+.finishes legend{padding:0;margin-bottom:9px}
+.finishes label{flex:1;cursor:pointer;background:linear-gradient(140deg,var(--wood),var(--dark));border:2px solid transparent;border-radius:9px;padding:10px 4px;text-align:center;color:#ffedc8;font-size:13px;justify-items:center}
+.finishes label:has(:checked){border-color:#ffe1a6;outline:1px solid #b48e4c}
+.finishes input{width:auto;margin:0;accent-color:#dda963}
+.remove-case{min-height:40px;text-decoration:underline}
+@container (width < 320px){
+ .shelf .spine{flex-basis:19%}
+ .plaque{font-size:18px}
+ .shelf:has(.spine:nth-child(4)) .keepsake{display:none}
+}
+@media(max-width:740px){
+ .room:has(.gallery){--bay:clamp(148px,calc(50dvh - 255px),230px)}
+ .room .heading{flex-wrap:wrap;gap:11px}
+ .room .heading h1{font-size:30px}
+ .library-tools{gap:7px}
+ .library-action{gap:5px;padding:8px 11px;font-size:13px}
+ .gallery{padding-inline:4%;scroll-padding-inline:4%;gap:11%}
+ .cabinet{flex-basis:100%;padding-inline:5.3%}
+ .crown{height:46px}
+ .pager{margin-top:-10px;margin-bottom:0}
+ .room .heading .label{display:none}
+}
+@media(max-width:510px){
+ .room .heading{display:grid;grid-template-columns:1fr auto}
+ .library-tools{display:contents}
+ .library-action{grid-row:2}
+ .segment{grid-row:1;grid-column:2}
+ .library-action.new{grid-column:1}
+ .library-action.move{grid-column:2}
+}
+.list{padding:6px 22px}
+.row{width:100%;padding:14px 0;display:flex;text-align:left;justify-content:flex-start;gap:14px;font-size:16px}
+.row+.row{border-top:1px solid var(--edge)}
+.row>svg{margin-left:auto;color:var(--gold)}
+.row .cover{width:37px;height:49px;padding:3px 3px 4px 5px}
+.row small{display:block;margin-top:2px}
+main:has(.room){padding-top:14px}
+.room .list{max-height:max(285px,calc(100dvh - 430px));overflow:auto;scrollbar-width:thin}
+.paper{width:min(760px,100%);margin:auto;background:#f6eedc;color:#3c2d25;padding:clamp(18px,4vw,60px);border-radius:var(--rad);box-shadow:0 22px 60px #10071426}
+[data-theme="1"] .paper{background:#f4dfb9;outline:1px solid #b98b58;outline-offset:-10px}
+[data-theme="2"] .paper{background:#fffdf7;box-shadow:none;border:1px solid var(--edge)}
+.paper .bar{padding-bottom:12px;border-bottom:1px solid #84644644;margin-bottom:26px;color:#755334}
+.paper h1{margin-bottom:20px}
+.paper p{font:var(--size,19px)/1.72 Georgia,serif;margin:0 0 15px}
+.paper p:first-of-type:first-letter{font-size:2.8em;float:left;line-height:1;margin:3px 7px 0 0;color:#845d3f}
+.paper .round:hover{background:#724a2114}
+.panel,dialog{width:min(505px,100%);padding:clamp(20px,3.5vw,48px)}
+.panel{margin-left:3vw}
+.panel h1{margin-bottom:22px;font-size:clamp(32px,3.8vw,54px)}
+textarea,input{border:1px solid var(--edge);padding:14px;width:100%;background:var(--hover);border-radius:calc(.65 * var(--rad))}
+textarea{resize:vertical;min-height:145px;display:block;margin:12px 0}
+dialog{margin:auto;max-height:80dvh;color:var(--ink);background:var(--surface);border-radius:var(--rad);border:1px solid var(--edge);box-shadow:0 50px 100px #0004}
+dialog::backdrop{background:#08061588;backdrop-filter:blur(8px)}
+dialog h2{font-size:30px}
+dialog .bar{margin-bottom:20px}
+#results{margin-top:16px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#faf8ff;color:#191722;padding:12px 18px;box-shadow:0 8px 36px #07051440;border-radius:12px;text-align:center;z-index:4;max-width:90vw;width:max-content}
+@media(prefers-reduced-motion:no-preference){
+ .enter{animation:arrive .34s ease-out}
+ .reveal{animation:reveal .4s ease-out}
+ @keyframes arrive{from{opacity:0;transform:translateY(7px)}}
+ @keyframes reveal{from{opacity:.32}}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:1040px){
+ #preview strong{font-size:0;gap:0}
+ #choices button{padding:9px 12px}
+ [data-theme="2"] nav{gap:.8vw}
+ [data-theme="2"] nav button{font-size:12px}
+ .hero{margin-left:1.6vw}
+ [data-theme="1"] .hero{margin-left:1vw}
+ .brand{font-size:19px;gap:9px}
+ .tools{gap:3px}
+ #realm{--pad:3vw}
+ [data-theme="2"] .art{right:4vw}
+ [data-theme="2"] .resume{max-width:43vw}
+}
+@media(max-width:900px){
+ #preview strong{display:none}
+ [data-theme="2"] nav{top:auto;bottom:20px;gap:2vw}
+ [data-theme="2"] .art{top:14%;bottom:17%}
+ [data-theme="2"] .hero h1{font-size:6.8vw}
+ [data-theme="1"] .art{inset:6px}
+ [data-theme="1"] nav{left:2vw}
+ [data-theme="1"] main{padding-left:120px}
+ .resume{max-width:350px;padding:12px;gap:12px}
+ .resume b{font-size:19px}
+ .panel{margin-left:0;max-width:46vw}
+ .hero h1{font-size:7.5vw}
+}
+@media(max-width:740px){
+ #preview{padding:7px 10px;gap:7px}
+ #choose{min-width:42px;padding:10px;font-size:0;gap:0}
+ #choices{flex:1;gap:1px}
+ #choices button{padding:9px 5px;flex:1;font-size:12px}
+ #choices i{width:11px;height:11px;flex:none}
+ #realm[data-theme]{--pad:5vw;--foot:110px}
+ header{padding-block:16px}
+ .brand{font-size:18px}
+ .brand svg{width:30px;height:34px}
+ .tools .find{padding:0}
+ .find span,kbd{display:none}
+ #realm nav{top:auto;bottom:14px;left:50%;transform:translateX(-50%);width:96%;padding:4px;gap:0;flex-direction:row}
+ #realm nav button{padding:11px 0;min-width:0;flex:1;font-size:11px;gap:5px}
+ nav svg{width:22px;height:22px}
+ nav .short{display:inline}
+ nav .full{display:none}
+ [data-theme="2"] nav svg{display:block}
+ [data-theme="2"] nav{background:var(--base)}
+ #realm main{padding:18px var(--pad) var(--foot);min-height:0}
+ #realm .hero{margin:0;padding:0;width:100%;align-self:end;text-align:center}
+ #realm .hero h1{font-size:clamp(42px,9vw,58px);margin:12px 0 20px}
+ .hero br{display:none}
+ h1 em:before{content:" "}
+ .eyebrow{justify-content:center;font-size:9px}
+ .eyebrow:before,.eyebrow:after{display:none}
+ #realm .resume{margin:auto;max-width:390px;width:100%;padding:11px 13px;gap:13px}
+ .resume .label{font-size:9px}
+ .resume b{margin:3px 0}
+ .resume small{font-size:12px}
+ .cover{width:51px;height:71px}
+ .art:after,[data-theme="1"] .art:after{background:linear-gradient(#0a071c55,transparent 18%,transparent 40%,#0b08149c 64%,#090817db)}
+ #realm[data-theme="1"] .art:after{background:linear-gradient(#18081166,transparent 30%,#1b090db0 64%,#130910)}
+ #realm[data-theme="2"] .art{inset:82px 12% 325px;outline-offset:5px;border-radius:150px 150px 0 0}
+ #realm[data-theme="2"] .hero h1{font-size:clamp(36px,7.7vw,52px);margin-bottom:14px}
+ #realm[data-theme="2"] .resume{padding:10px 0}
+ #realm:has(.hero){min-height:690px}
+ .panel{max-width:none;margin:auto;background:color-mix(in srgb,var(--surface) 90%,transparent)}
+ .heading{gap:5px}
+ .heading h1{font-size:31px}
+ .label{font-size:9px}
+ .segment button{padding:8px}
+ .paper h1{font-size:32px}
+ .paper .bar{font-size:13px;gap:3px}
+ .paper .bar>div{flex:none}
+ .list{padding:4px 13px}
+}
+@media(max-width:510px){
+ #choices button{font-size:11px;line-height:1.22;padding:5px 2px;gap:5px}
+ #choices i{display:none}
+ #choices .picked{box-shadow:inset 0 -2px 0 #e4dfff}
+ #choices{padding:3px}
+ #realm .hero h1{font-size:clamp(45px,12vw,56px);line-height:.97}
+ .hero br{display:block}
+ h1 em:before{content:""}
+ #realm .art:not(.dim){bottom:14%}
+ #realm[data-theme="2"] .art{bottom:370px}
+ #realm .art:not(.dim):after{background:linear-gradient(#0a071c40,transparent 24%,transparent 48%,var(--base) 99%)}
+ #realm[data-theme="2"] .art:after{background:none}
+ #realm nav button{font-size:10px}
+ .resume>svg{width:17px}
+ .resume b{font-size:17px}
+ #realm .resume{gap:10px}
+ .tools{gap:0}
+}
+@media(min-width:741px) and (max-height:790px){
+ #realm{--foot:96px}
+ header{padding-block:14px}
+ main{padding-top:8px}
+ .hero{padding-block:8px}
+ .hero h1{margin:14px 0 24px}
+ nav{bottom:12px}
+ nav button{padding:8px 2px}
+ [data-theme="1"] main{min-height:445px;padding-bottom:34px}
+ [data-theme="1"] nav{top:54%}
+ [data-theme="2"] nav{top:10px}
+ [data-theme="2"] .hero h1{margin-bottom:26px}
+}
+@media(min-width:741px) and (max-width:900px) and (max-height:790px){
+ [data-theme="2"] nav{top:auto}
+}
+@media(max-width:740px) and (max-height:750px){
+ #realm:has(.hero){min-height:570px}
+ #realm .hero h1{font-size:38px;margin:8px 0 12px}
+ #realm[data-theme="2"] .hero h1{font-size:32px}
+ #realm[data-theme="2"] .art{bottom:333px}
+}
+#realm:has(.gallery) header{padding-block:8px}
+#realm main:has(.gallery){padding-top:0}
+.room:has(.gallery) .heading{margin-bottom:9px}
+.row span{overflow-wrap:anywhere}
+#toast{pointer-events:none}
+body:has(.gallery) #toast{bottom:auto;top:9px}
+@media(min-width:901px){
+ #realm[data-theme="2"]:has(.gallery) nav{top:7px}
+}
+@media(max-height:805px){
+ .spine svg{height:14px;width:14px}
+ .shelf .spine{padding-block:5px;gap:1px}
+ .shelf .spine span{letter-spacing:-.025em}
+}
+</style>
+<div id="preview">
+ <strong></strong>
+ <div role="group" aria-label="Design style" id="choices">
+  <button><i></i>Modern Fantasy</button>
+  <button><i></i>Cinematic Fantasy</button>
+  <button><i></i>Minimal Luxury</button>
+ </div>
+ <button id="choose"></button>
+</div>
+<section id="realm" data-theme="0">
+ <div class="art" aria-hidden="true"><canvas></canvas></div>
+ <header>
+  <div class="brand"><svg viewBox="0 0 40 46" fill="none" stroke="currentColor"><path d="M20 1 35 23 20 45 5 23Z M20 6V40 M1 23H39 M10 12 30 34M10 34 30 12"/><circle cx="20" cy="23" r="14"/><path fill="currentColor" d="m20 6 3 14 12 3-12 3-3 14-3-14-12-3 12-3Z"/></svg>REALM</div>
+  <div class="tools"></div>
+ </header>
+ <main></main>
+ <nav></nav>
+ <dialog aria-labelledby="search-title"></dialog>
+</section>
+<div id="toast" role="status" hidden></div>
+<script>
+// A painted landscape made locally from a fixed seed. Each palette uses the same landmarks.
+const $=selector=>document.querySelector(selector)
+const realm=$('#realm'), main=$('main'), art=$('.art'), canvas=$('canvas')
+let theme=0
+function paint(){
+ const w=art.clientWidth,h=art.clientHeight
+ if(!w||!h)return
+ const c=canvas.getContext('2d'), d=Math.min(devicePixelRatio,2,2400/w,1850/h)
+ canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
+ let seed=1397
+ function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+ const between=(a,b)=>a+rnd()*(b-a)
+ const palette=[
+  ['#0d102a','#343065','#8064af','#f5afd3','#665096','#4b3c82','#292453','#171536','#0c0c20','#ffe3ab','#fff4db'],
+  ['#211629','#763339','#da6941','#ffe199','#b35236','#833733','#49202a','#261420','#100c16','#ffb34d','#ffe9a6'],
+  ['#a8c8c5','#e1e6d7','#f9eed9','#ffecce','#99b9b3','#759793','#456e6d','#264949','#142f32','#ffd095','#fffbe0']
+ ][theme]
+ const [top,mid,sky,light,far,ridge,stone,shadow,black,gold,white]=palette
+ const small=matchMedia('(max-width:740px)').matches&&theme!==2
+ const H=900,W=H*w/h, x=W*(theme===2 ? .50 : small ? .54 : .723)
+ c.scale(canvas.width/W,canvas.height/H)
+ c.translate(x,0)
+ const l=-x-10,r=W-x+10
+ function gradient(y1,y2,colors){
+  let g=c.createLinearGradient(0,y1,0,y2)
+  colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v))
+  return g
+ }
+ function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+ function disc(x,y,r,color){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill()}
+ function glow(x,y,r,color){
+  const g=c.createRadialGradient(x,y,0,x,y,r)
+  g.addColorStop(0,color);g.addColorStop(1,color.slice(0,7)+'00');disc(x,y,r,g)
+ }
+ function line(x,y,u,v,color,width=1){
+  c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=color;c.lineWidth=width;c.stroke()
+ }
+ function poly(color,...points){
+  c.beginPath();for(let i=0;i<points.length;i+=2)c.lineTo(points[i],points[i+1])
+  c.closePath();c.fillStyle=color;c.fill()
+ }
+ function star(x,y,s,color){
+  poly(color,x,y-s*1.5,x+s*.19,y-s*.21,x+s,y,x+s*.19,y+s*.21,x,y+s*1.5,x-s*.19,y+s*.21,x-s,y,x-s*.19,y-s*.21)
+ }
+ rect(l,0,W+20,900,gradient(0,625,[top,mid,sky,light]))
+ // Keep the moon and the towers above the title on a phone.
+ c.save()
+ const scale=small ? .78 : theme!==2&&W<1320 ? Math.max(.63,W/1320) : 1
+ if(small)c.translate(0,-28)
+ else c.translate(0,(1-scale)*450)
+ c.scale(scale,scale)
+ const L=l/scale,R=r/scale
+ glow(0,370,520,light+'a0')
+ for(let i=0;i<1600;i++){
+  const x=between(L,R),y=rnd()*540,s=rnd()**5*1.3+.28
+  c.globalAlpha=between(.24,.92)
+  if(i%40===0){star(x,y,between(1.8,5),white);glow(x,y,12,white+'65')}
+  else disc(x,y,s,white)
+ }
+ c.globalAlpha=1
+ // Fine engraved arcs around the moon.
+ const cy=267,rad=[92,130,86][theme]
+ glow(0,cy,rad*2.4,white+'9a')
+ for(const size of [rad+22,rad+26,rad+70,rad+146]){
+  c.beginPath();c.arc(0,cy,size,0,Math.PI*2);c.strokeStyle=theme===2?'#95774988':gold+'85';c.lineWidth=.8;c.stroke()
+ }
+ for(let i=0;i<120;i++){
+  const a=i*Math.PI/60,dx=Math.cos(a),dy=Math.sin(a)
+  let s=rad+70,t=s+(i%10===0?13:4)
+  line(dx*s,cy+dy*s,dx*t,cy+dy*t,gold+'9e')
+  if(i%15===0){disc(dx*s,cy+dy*s,3,gold);star(dx*s,cy+dy*s,9,white)}
+ }
+ star(0,cy-rad-70,17,white)
+ c.save()
+ disc(0,cy,rad,gradient(cy-rad,cy+rad,[white,theme===2?'#fffdf5':light]))
+ c.clip()
+ for(let i=0;i<900;i++)disc(between(-rad,rad),between(cy-rad,cy+rad),rnd()*8,sky+'09')
+ c.restore()
+ // Broken banks of clouds with lit edges.
+ for(let i=0;i<76;i++){
+  let u=between(L,R),v=between(136,577),size=between(40,245)
+  if(Math.abs(u)<160&&v<335)continue
+  for(let j=0;j<45;j++){
+   const k=between(-1,1),z=(1-k*k)*size
+   rect(u+k*size,v+between(-.09,.08)*z,between(1,z*.85),between(.3,3.1),white+'12')
+  }
+ }
+ function crag(x1,y1,x2,y2,scale,points){
+  if(x2-x1<2){points.push(x2,y2);return}
+  const x=(x1+x2)/2,y=(y1+y2)/2+between(-scale,scale)
+  crag(x1,y1,x,y,scale*.57,points);crag(x,y,x2,y2,scale*.57,points)
+ }
+ function mountain(points,col,bottom){
+  let path=points.slice(0,2)
+  for(let i=2;i<points.length;i+=2)crag(points[i-2],points[i-1],points[i],points[i+1],Math.min(34,(points[i]-points[i-2])*.14),path)
+  poly(col,...path,points.at(-2),bottom,points[0],bottom)
+  return path
+ }
+ for(let j=0;j<3;j++){
+  const y=430+j*61,pts=[]
+  for(let u=L-80;u<R+150;u+=between(60,152)){
+   pts.push(u,y+between(-89,80)+100*Math.exp(-u*u/70000))
+  }
+  mountain(pts,gradient(y-65,620,[[far,ridge,stone][j],j===2?ridge:light]),670)
+ }
+ // Mirrored sky and distant glints on the water.
+ rect(L,620,R-L,600,gradient(620,900,[ridge,stone,black]))
+ glow(-50,628,194,light+'a5')
+ for(let i=0;i<1550;i++){
+  let y=between(622,910),u=between(L,R)
+  rect(u,y,between(1,52),between(.3,1.6),Math.abs(u+70)<rnd()*130?white+'66':sky+'46')
+ }
+ function tower(u,y,b,height,flag=false){
+  let roof=b*between(1.15,2.2)
+  rect(u-b/2,y,b,height,stone)
+  rect(u-b/2,y,b*.25,height,ridge)
+  rect(u+b*.18,y,b*.32,height,shadow)
+  for(let k=0;k<3;k++)rect(u-b*.6,y+5*k,b*1.2,2,shadow)
+  poly(shadow,u-b*.65,y,u-b*.27,y-roof*.3,u,y-roof,u+b*.27,y-roof*.3,u+b*.65,y)
+  poly(ridge,u-b*.65,y,u-b*.27,y-roof*.3,u,y-roof,u-b*.11,y)
+  line(u,y-roof-13,u,y-roof+3,shadow,1.5)
+  if(flag)poly(theme===1?'#bc3e24':gold,u,y-roof-13,u+15,y-roof-15,u+35,y-roof-10,u+15,y-roof-9,u,y-roof-4)
+  for(let a=15;a<height-4;a+=14){
+   for(let b1=-b*.29;b1<b*.36;b1+=6){
+    let lit=rnd()>.49
+    rect(u+b1,y+a,1.9,5,lit?gold:shadow)
+    if(lit)glow(u+b1,y+a,7,gold+'6b')
+   }
+  }
+ }
+ // Old bridge, stronghold and the village at its feet.
+ rect(-430,526,407,9,stone)
+ for(let u=-416;u<-90;u+=34){
+  c.beginPath();c.arc(u,552,19,Math.PI,2*Math.PI);c.lineWidth=5;c.strokeStyle=stone;c.stroke()
+  rect(u+14,548,8,82,stone)
+ }
+ poly(stone,-464,540,-430,507,-372,520,-341,558,-322,633,-470,633)
+ poly(stone,-470,629,-320,620,-263,626,-238,619,-214,626,-166,624,-108,603,-89,650,-470,662)
+ mountain([-207,625,-117,562,-81,475,-39,458,37,470,120,454,150,541,235,581,308,605,382,638],gradient(453,645,[stone,shadow]),646)
+ for(let i=0;i<20;i++){
+  let u=between(-90,123)
+  tower(u,between(396,448)+Math.abs(u)*.32,between(8,24),72)
+ }
+ tower(44,360,35,120,true);tower(10,390,43,102)
+ tower(-19,354,23,110,true);tower(-43,403,32,95)
+ tower(85,409,25,72);tower(38,425,50,94);tower(-4,443,24,82)
+ for(let i=0;i<58;i++){
+  let u=between(-126,176),y=between(472,515)+Math.abs(u)*.29,b=between(9,24)
+  rect(u,y,b,22,stone);poly(shadow,u-2,y,u+b*.5,y-b*.6,u+b+2,y)
+  rect(u+3,y+4,3,5,gold);glow(u+4,y+5,10,gold+'a8')
+ }
+ mountain([-235,647,-122,560,-65,530,44,517,96,542,220,566,286,620,380,648],gradient(525,644,[stone,shadow]),649)
+ for(let i=0;i<260;i++){
+  let u=between(-149,240),y=between(535,611)+Math.abs(u)*.34
+  if(y<640)rect(u,y,between(1,8),between(2,19),shadow+'69')
+ }
+ for(let k=0;k<2;k++){
+  let u=-58+k*20
+  for(let j=0;j<27;j++){
+   let a=between(u,u+11-k*5)
+   line(a,538+k*6,a+between(-5,3),653,light+'42',between(.4,1.5))
+  }
+  glow(u,651,34,light+'b5')
+ }
+ for(let i=0;i<11;i++){
+  let a=between(-282,-113),b=between(310,421),s=between(3,11)
+  poly(shadow,a-s,b-s*.4,a,b,a+s,b-s*.52,a,b+s*.28)
+ }
+ function fir(u,y,s,color){
+  rect(u-s*.012,y-s,s*.024,s,color)
+  for(let k=1;k<21;k++){
+   let t=s*k/24,a=y-s+t
+   for(let dir of [-1,1]){
+    let b=u+t*dir*between(.09,.23)
+    poly(color,u,a-s*.13,b,a,u+(b-u)*.65,a-s*.008,b+dir*s*.012,a+s*.035,u,a+s*.014)
+   }
+  }
+ }
+ for(let j=0;j<2;j++){
+  for(let dir of [-1,1]){
+   let start=(dir===1?110:-154)-dir*j*36, end=dir===1?R:L,pts=[]
+   if((end-start)*dir<=0)continue
+   for(let u=start;(u-end)*dir<48;u+=dir*44){
+    let dist=Math.abs(u-start)
+    pts.push(u,720+j*126-Math.min(370,dist*.53)+between(-24,24)+Math.max(0,105-dist*.85))
+   }
+   pts[1]=1180
+   if(dir===-1){let rev=[];while(pts.length)rev.push(...pts.splice(-2));pts=rev}
+   if(pts.length<4)continue
+   let color=j?black:shadow,path=mountain(pts,color,1230)
+   for(let i=0;i<path.length;i+=6){
+    let u=path[i],s=Math.min(1,Math.abs(u-start)/260)*between(18,112)*(j+1)
+    if(s>4)fir(u,path[i+1]+6,s,color)
+   }
+  }
+ }
+ c.restore()
+ if(small)rect(l,440,W+20,460,gradient(440,830,[black+'00',black+'ec',black]))
+ // Subtle grain avoids flat gradients.
+ const texture=document.createElement('canvas');texture.width=texture.height=160
+ const g=texture.getContext('2d'),noise=g.createImageData(160,160)
+ for(let i=0;i<noise.data.length;i+=4){
+  noise.data[i]=noise.data[i+1]=noise.data[i+2]=rnd()*255;noise.data[i+3]=13
+ }
+ g.putImageData(noise,0,0)
+ c.resetTransform();rect(0,0,canvas.width,canvas.height,c.createPattern(texture,'repeat'))
+}
+const icons={
+ add:'M12 4v16M4 12h16',edit:'M4 16 16 4l4 4L8 20l-5 1zM13 7l4 4',
+ move:'M3 8h17l-4-4M21 16H4l4 4',
+ preview:'M3 4h18v16H3z M3 9h18 M10 9v11',
+ heart:'M12 21 3.5 12.3C-2 5.6 7 0 12 6.5 17 0 26 5.6 20.5 12.3Z',
+ check:'M4 12l5 5L20 6',search:'M17 17l5 5 M19 11a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
+ close:'M6 6l12 12M6 18 18 6',next:'M3 12h17m-7-7 7 7-7 7',back:'M21 12H4m7-7-7 7 7 7',
+ hall:'M3 21V10l5 3V9l4-7 4 7v4l5-3v11zM10 21v-4a2 2 0 0 1 4 0v4M12 9v1',
+ library:'M3 4v16h4V4z M7 6h4v14H7z M12 5l4-1 5 15-4 1z M3 8h4m-4 9h8',
+ observatory:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M3 19C-3 14 21 0 22 6s-18 17-19 13M12 3V1m0 22v-2',
+ mastery:'M3 8l4-5h10l4 5-9 13zM3 8h18M8 8l4 13 4-13-4-5z',
+ forge:'M2 6h20c0 4-3 6-7 6v2c0 3 2 4 4 5H6c2-1 4-2 4-5v-2H7zM4 9h17',
+ companion:'M12 21C8 20 7 17 8 14 3 14 2 8 2 4c5 1 8 3 10 8 2-5 5-7 10-8 0 4-1 10-6 10 1 3 0 6-4 7ZM12 6V2M10 4h4',
+ list:'M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13',
+ expand:'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
+ collapse:'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6',
+ star:'M12 1 14.5 9.5 23 12l-8.5 2.5L12 23l-2.5-8.5L1 12l8.5-2.5Z'
+}
+function icon(name){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[name]+'"/></svg>'}
+let ru=false,room='hall',book=0,list=false,size=19,choice=-1,toastTimer
+const names=['Modern Fantasy','Cinematic Fantasy','Minimal Luxury']
+const storageKey='realm.interface-preview.v1'
+try{choice=names.indexOf(localStorage.getItem(storageKey))}catch{}
+if(choice>=0)theme=choice
+const t=(en,rus)=>ru?rus:en
+const rooms=['hall','library','observatory','mastery','forge','companion']
+const drafts={mastery:'',forge:''}
+function title(key,short=false){
+ let i=rooms.indexOf(key)
+ return t(short?['Home','Books','Stars','Skills','Forge','Spirit']:['Hall','Library','Observatory','Mastery','Forge','Companion'],
+ short?['Дом','Книги','Звёзды','Навыки','Кузня','Дух']:['Обитель','Библиотека','Обсерватория','Мастерство','Кузница','Спутник'])[i]
+}
+const books=[
+ ['Atlas of the North','Атлас Севера','#344a74','The Glass Sea','Стеклянное море','At dawn the water fell still. For the first time in six days, the mountains stood upright in the sea, every peak and snowfield drawn in perfect detail.','На рассвете вода успокоилась. Впервые за шесть дней горы отразились в море целиком, до последней вершины и снежного склона.'],
+ ['Ember Lore','Тайны углей','#7d3930','A sleeping flame','Спящий огонь','The smallest coal in the forge had survived seven winters. The smith kept it in a small brass box and fed it a cedar twig each morning.','Самый маленький уголёк в кузнице пережил семь зим. Кузнец хранил его в латунной шкатулке и каждое утро кормил веточкой кедра.'],
+ ['Herbarium','Гербарий','#305953','Silverleaf','Серебряный лист','Look for silverleaf on the shaded side of bridges. It grows in the seams between stones, where the mist touches the road.','Ищи серебряный лист на теневой стороне мостов. Он растёт в швах между камнями, там, где туман касается дороги.'],
+ ['Celestial Maps','Карты неба','#473460','The wandering star','Странствующая звезда','Each evening we marked its position on a sheet of black paper. By spring the pinholes had traced a path home.','Каждый вечер мы отмечали её положение на листе чёрной бумаги. К весне проколы сложились в путь домой.'],
+ ['Field Notes','Дневник','#835636','The western pass','Западный перевал','We crossed the pass at midday, when the bells rang out in the villages on both sides of the ridge.','Мы перешли перевал в полдень, когда в деревнях по обе стороны хребта зазвонили колокола.'],
+ ['Tides','Приливы','#244457','The harbour clock','Часы в гавани','The clock above the harbour had a single hand. When it pointed north the boats came in, no matter the hour.','У часов над гаванью была одна стрелка. Когда она указывала на север, лодки возвращались, в какой бы час это ни случилось.'],
+ ['Old Runes','Древние руны','#69374d','Carved in ash','На коре ясеня','The oldest mark was almost hidden by the bark. I laid paper over it and rubbed the surface with charcoal.','Самый старый знак почти скрылся под корой. Я накрыл его бумагой и провёл по поверхности углём.'],
+ ['Stone & Light','Камень и свет','#4c5147','The first arch','Первая арка','In the late afternoon a narrow beam of light passes through the keystone and touches the centre of the courtyard.','Ближе к вечеру узкий луч света проходит сквозь замковый камень и касается середины двора.']
+]
+function nameOf(i){return books[i][+ru]}
+function chapter(i){return books[i][3+Number(ru)]}
+function cover(i){
+ return '<span aria-hidden="true" class="cover" style="--leather:'+books[i][2]+'"><svg viewBox="0 0 48 68" fill="none" stroke="currentColor" stroke-width=".85"><circle cx="24" cy="34" r="16"/><circle cx="24" cy="34" r="14"/><path d="M24 3v62 M3 34h42M11 21l26 26M37 21 11 47M4 10V4h6m28 0h6v6M4 58v6h6m28 0h6v-6"/><path fill="currentColor" d="M24 10l3 21 11 3-11 3-3 21-3-21-11-3 11-3Z"/></svg></span>'
+}
+function action(act,label,symbol,klass='round',text=''){
+ return '<button class="'+klass+'" data-act="'+act+'" title="'+label+'" aria-label="'+label+'">'+(symbol?icon(symbol):'')+text+'</button>'
+}
+function announce(msg){
+ const toast=$('#toast')
+ toast.hidden=false;toast.textContent=msg
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.hidden=true,3100)
+}
+function controls(){
+ $('#preview strong').innerHTML=icon('preview')+t('Design preview','Варианты дизайна')
+ document.querySelectorAll('#choices button').forEach((el,i)=>{
+  el.setAttribute('aria-pressed',theme===i);el.classList.toggle('picked',choice===i)
+  el.title=names[i]+' · '+(i+1)+(choice===i?t(' · Your pick',' · Ваш выбор'):'')
+ })
+ const choose=$('#choose')
+ choose.setAttribute('aria-pressed',theme===choice)
+ choose.innerHTML=theme===choice?icon('check')+t('Selected','Выбрано'):icon('heart')+t('Choose style','Выбрать')
+}
+function chrome(){
+ document.documentElement.lang=ru?'ru':'en'
+ controls()
+ const clean=$('#preview').hidden
+ const search=t('Search','Поиск')
+ $('.tools').innerHTML=action('search',search,'search','find','<span>'+search+'</span><kbd>Ctrl K</kbd>')+
+ action('language',t('На русском','In English'),'','round',t('RU','EN'))+
+ action('clean',clean?t('Show styles','Показать стили'):t('Hide styles','Скрыть стили'),clean?'collapse':'expand')
+ $('nav').setAttribute('aria-label',t('Spaces','Пространства'))
+ $('nav').innerHTML=rooms.map(key=>'<button data-act="'+key+'" aria-label="'+title(key)+'"'+(key===(room==='reader'?'library':room)?' aria-current="page"':'')+'>'+icon(key)+'<span class="full">'+title(key)+'</span><span class="short">'+title(key,true)+'</span></button>').join('')
+}
+function hall(){
+ return '<div class="hero"><div class="eyebrow">'+t('Tower above the clouds','Башня над облаками')+'</div><h1>'+t('Hall of the<br><em>Archmage</em>','Обитель<br><em>архимага</em>')+'</h1><button class="glass resume" data-act="book-'+book+'">'+cover(book)+'<span><span class="label">'+t('Continue reading','Продолжить чтение')+'</span><b>'+nameOf(book)+'</b><small>'+t('Chapter 3','Глава 3')+' &nbsp;·&nbsp; '+chapter(book)+'</small></span>'+icon('next')+'</button></div>'
+}
+// Only the preview's sample arrangement lives under this key.
+const casesKey='realm.interface-preview.bookcases.v1'
+const defaults=[
+ {names:['Journeys','Путешествия'],finish:0,shelves:[[0,4,5],[2,7]]},
+ {names:['Arcana','Тайные знания'],finish:1,shelves:[[3,6],[1]]}
+]
+function loadCases(){
+ try{
+  const data=JSON.parse(localStorage.getItem(casesKey))
+  if(Array.isArray(data)&&data.length&&data.every(c=>
+   c.names.length===2&&c.names.every(n=>typeof n==='string'&&n.trim()&&n.length<=32)&&
+   [0,1,2].includes(c.finish)&&c.shelves.length===2&&c.shelves.every(Array.isArray))&&
+   data.flatMap(c=>c.shelves.flat()).sort((a,b)=>a-b).join()===books.map((_,i)=>i).join()&&
+   data.every(c=>c.shelves.flat().every(Number.isInteger)))return data
+ }catch{}
+ return defaults
+}
+const cases=loadCases()
+let galleryIndex=0
+const narrow=matchMedia('(max-width:740px)')
+const caseName=i=>cases[i].names[+ru]
+const shelfName=i=>t(['Upper shelf','Lower shelf'][i],['Верхняя полка','Нижняя полка'][i])
+function escapeText(text){
+ const span=document.createElement('span')
+ span.textContent=text
+ return span.innerHTML.replaceAll('"','&quot;')
+}
+function where(id){
+ for(const [i,c] of cases.entries()){
+  const j=c.shelves.findIndex(s=>s.includes(id))
+  if(j>=0)return [i,j]
+ }
+}
+function rows(query=''){
+ return cases.flatMap((c,i)=>c.shelves.flatMap((ids,j)=>ids.map(id=>{
+  const place=caseName(i)+' · '+shelfName(j)
+  if(!(nameOf(id)+' '+chapter(id)+' '+place).toLowerCase().includes(query.trim().toLowerCase()))return ''
+  return `<button class="row" data-act="book-${id}">${cover(id)}<span>${nameOf(id)}<small class="sub">${chapter(id)} · ${escapeText(place)}</small></span>${icon('next')}</button>`
+ }))).join('')||t('No books found','Книги не найдены')
+}
+function keepsake(k){
+ const drawing=[
+  // Brass armillary
+  `<path d="M40 121h40l10 8H30zm16-29h8l5 29H51z" fill="#ad713f" stroke="#f3c981"/>
+   <g transform="translate(60 66) rotate(-22)" stroke="#edbd77" fill="none">
+    <path d="M0-52V52M-43 0a43 43 0 0 0 86 0" stroke-width="3"/>
+    <circle r="37" stroke-width="2"/><ellipse rx="16" ry="37"/><ellipse rx="37" ry="13"/>
+    <ellipse rx="47" ry="10" transform="rotate(-17)" stroke-width="3"/>
+    <circle r="9" fill="#ffd793"/><circle cy="-50" r="3" fill="#efbd6c"/>
+   </g>`,
+  // Leaves and ceramic pot
+  `<g stroke="#b7b76c" fill="none" stroke-width="2"><path d="M56 90Q47 28 68 12M62 97Q79 39 104 43M56 93Q43 39 13 46"/></g>
+   <g fill="#76986b"><path d="M54 47Q43 18 75 6Q78 30 54 47M56 77Q15 68 14 92Q41 97 56 77M70 73Q89 40 113 61Q92 83 70 73"/>
+   <path fill="#456854" d="M49 62Q26 58 16 22Q44 24 49 62M67 79Q58 40 92 28Q97 59 67 79M44 63Q17 64 4 42Q26 36 44 63"/></g>
+   <path d="M34 85H86L77 127H43Z" fill="#325153" stroke="#d8b176"/><path d="M34 91H86M41 117H79M57 104l4-6 4 6-4 6Z" stroke="#ffce85" fill="#f6c77d"/>`,
+  // Amethyst on a stand
+  `<path d="M25 115h70l6 13H19Z" fill="#8c5d47" stroke="#efc382"/>
+   <path d="M60 13 86 64 60 110 34 64Z" fill="#9967d8" stroke="#f5e5ff" stroke-width="1.5"/>
+   <path d="M60 13 34 64 60 74Z" fill="#e2b6ff"/><path d="M60 13 60 74 86 64Z" fill="#b787ef"/>
+   <path d="M60 74 60 110 86 64Z" fill="#8053b6"/><circle cx="60" cy="64" r="39" stroke="#ffcaa9" fill="none"/><path d="M17 46h10m-5-6v12m72 33h10m-5-6v12" stroke="#fff0d4"/>`,
+  // Candle lantern
+  `<circle cx="60" cy="30" r="12" stroke="#efba74" stroke-width="3" fill="none"/>
+   <path fill="#ffc16b" fill-opacity=".38" d="M30 57H90L83 115H37Z"/>
+   <path fill="#ffe0a2" d="M51 86H69V116H51Z"/><path fill="#fff2bf" d="M60 86Q42 81 62 57Q73 76 60 86"/>
+   <path stroke="#e8ad62" stroke-width="3" fill="#61342b" d="M23 57 60 33 97 57ZM35 115H85L98 127H22ZM31 57 38 115M89 57 82 115M46 57 50 115M74 57 70 115"/>`
+ ]
+ return `<svg class="keepsake" aria-hidden="true" viewBox="0 0 120 130" preserveAspectRatio="xMidYMax meet" style="filter:drop-shadow(0 0 12px ${['#ffb74a55','#11182166','#b480ffaa','#ff9d3bc9'][k]})">${drawing[k]}</svg>`
+}
+function shelf(i,j,ids){
+ const spines=ids.map(id=>`<button draggable="true" data-id="${id}" data-act="book-${id}" class="spine"
+ style="--leather:${books[id][2]};--cut:${[10,22,15,9,27,19,26,18][id]}px;--thick:${[58,57,51,62,46,48,53,56][id]}px"
+ title="${nameOf(id)}">${icon(['star','forge','companion','observatory','library','star','mastery','hall'][id])}<span>${nameOf(id)}</span></button>`).join('')
+ return `<div class="shelf" role="group" aria-label="${shelfName(j)}" data-case="${i}" data-shelf="${j}">
+ ${spines||action('fill-'+i+'-'+j,t('Move a book here','Перенести сюда'), 'move','empty-shelf',t('Move here','Перенести'))}
+ ${keepsake((2*i+j)%4)}</div>`
+}
+function cabinet(c,i){
+ const label=escapeText(caseName(i))
+ return `<section class="cabinet" data-finish="${c.finish}" aria-label="${label}">
+ <div class="crown"><button class="plaque" data-act="edit-${i}" title="${t('Edit bookcase','Оформление шкафа')}" aria-label="${t('Edit bookcase','Настроить шкаф')} · ${label}">${icon('star')}<span>${label}</span>${icon('edit')}</button></div>
+ <i class="jamb"></i><i class="jamb right"></i>
+ ${c.shelves.map((s,j)=>shelf(i,j,s)).join('<div class="board"></div>')}
+ <div class="plinth">${icon('star')}</div></section>`
+}
+function library(){
+ const toggle=(act,label,iconName,on)=>`<button aria-pressed="${on}" aria-label="${label}" title="${label}" data-act="${act}">${icon(iconName)}</button>`
+ return `<div class="room"><div class="heading"><div><div class="label">${t('Personal collection','Личная коллекция')}</div><h1>${t('Great Library','Библиотека')}</h1></div>
+ <div class="library-tools">
+ ${action('new-case',t('New bookcase','Создать шкаф'),'add','library-action new',t('Bookcase','Шкаф'))}
+ ${action('move',t('Move book','Переместить книгу'),'move','library-action move',t('Move','Перенести'))}
+ <div class="segment">${toggle('shelf',t('Bookcases','Шкафы'),'library',!list)}${toggle('list',t('List','Список'),'list',list)}</div></div></div>
+ ${list?'<div class="list glass">'+rows()+'</div>':
+ `<div class="gallery">${cases.map(cabinet).join('')}</div>
+ <div class="pager" hidden>${action('prev-case',t('Previous bookcase','Предыдущий шкаф'),'back')}<span></span>${action('next-case',t('Next bookcase','Следующий шкаф'),'next')}</div>`}
+ </div>`
+}
+function trackGallery(){
+ const gallery=$('.gallery')
+ if(!gallery)return
+ const visible=narrow.matches?1:2
+ const pager=$('.pager')
+ pager.hidden=cases.length<=visible
+ if(pager.hidden)return
+ const step=gallery.children[1].offsetLeft-gallery.children[0].offsetLeft
+ galleryIndex=Math.max(0,Math.min(cases.length-visible,Math.round(gallery.scrollLeft/step)))
+ pager.querySelector('span').textContent=(galleryIndex+1)+(visible===2?'–'+(galleryIndex+2):'')+' / '+cases.length
+ pager.firstElementChild.disabled=galleryIndex===0
+ pager.lastElementChild.disabled=galleryIndex+visible>=cases.length
+}
+function goToCase(i){
+ const gallery=$('.gallery')
+ if(!gallery)return
+ galleryIndex=Math.max(0,Math.min(cases.length-(narrow.matches?1:2),i))
+ const elements=gallery.children
+ gallery.scrollLeft=elements[galleryIndex].offsetLeft-elements[0].offsetLeft
+ trackGallery()
+}
+function connectGallery(){
+ const gallery=$('.gallery')
+ if(!gallery)return
+ gallery.onscroll=trackGallery
+ goToCase(galleryIndex)
+}
+narrow.addEventListener('change',()=>goToCase(galleryIndex))
+function reader(){
+ return '<article class="paper" style="--size:'+size+'px"><div class="bar">'+action('library',t('Back to library','В библиотеку'),'back','',nameOf(book))+'<div>'+action('smaller',t('Smaller type','Уменьшить шрифт'),'','round','A−')+action('larger',t('Larger type','Увеличить шрифт'),'','round','A+')+'</div></div><h1>'+chapter(book)+'</h1><p>'+books[book][5+Number(ru)]+'</p>'+
+ (book===0?'<p>'+t('“Which shore is ours?” the boy asked. The captain folded the map and handed him a smooth, flat stone.','«Какой берег наш?» — спросил мальчик. Капитан сложил карту и протянул ему гладкий плоский камешек.')+'</p><p>'+t('“Throw it,” she said.','«Брось его», — сказала она.')+'</p>':'')+'</article>'
+}
+function study(){
+ let content=''
+ if(room==='observatory')content='<p class="sub">'+t('Linked pages','Связанные страницы')+'</p>'+[0,3,5].map(i=>'<button class="row" data-act="book-'+i+'">'+icon('star')+chapter(i)+icon('next')+'</button>').join('')
+ else if(room==='companion')content='<svg aria-hidden="true" style="width:100%;height:145px;filter:drop-shadow(0 0 18px #f49137)" viewBox="0 0 100 100"><path fill="#ec8238" d="M45 3Q71 21 65 42Q85 35 80 22C115 100 9 112 15 53Q23 58 29 53Q23 43 45 3"/><path fill="#ffe1a0" d="M47 34C4 101 97 100 61 49L57 58Z"/><circle cx="44" cy="66" r="3"/><circle cx="57" cy="66" r="3"/></svg><p style="text-align:center">'+t('Fire elemental','Огненный элементаль')+'</p>'
+ else content='<label>'+ (room==='forge'?t('What would you like to create?','Что хочешь создать?'):t('What have you learned to do on your own?','Что теперь получается делать самостоятельно?'))+'<textarea placeholder="'+t('Try writing here…','Напиши здесь…')+'"></textarea></label><p class="sub">'+t('Sample draft · Cleared on reload','Пробный черновик · Исчезнет при перезагрузке')+'</p>'
+ return '<div class="glass panel"><div class="label">'+icon(room)+' Realm</div><h1>'+title(room)+'</h1>'+content+'</div>'
+}
+function animate(el,cls){
+ el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls)
+}
+function show(next){
+ room=next;art.classList.toggle('dim',room==='library'||room==='reader')
+ chrome()
+ main.innerHTML=room==='hall'?hall():room==='library'?library():room==='reader'?reader():study()
+ connectGallery()
+ if($('textarea'))$('textarea').value=drafts[room]
+ animate(main,'enter')
+}
+function select(i){
+ if(i===theme)return
+ theme=i;realm.dataset.theme=i;controls()
+ draw();animate(art,'reveal')
+}
+function draw(){if(art.clientWidth)paint()}
+let frame
+new ResizeObserver(()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}).observe(art)
+$('#choices').onclick=e=>{
+ const b=e.target.closest('button')
+ if(b)select([...b.parentElement.children].indexOf(b))
+}
+$('#choose').onclick=()=>{
+ choice=choice===theme?-1:theme
+ let remembered=false
+ try{localStorage.setItem(storageKey,names[choice]||'');remembered=localStorage.getItem(storageKey)===(names[choice]||'')}catch{}
+ controls()
+ announce((choice===-1?t('Selection cleared','Выбор отменён'):names[choice])+(remembered?t(' · Saved in this browser',' · Сохранено в браузере'):t(' · This session only',' · Только на время просмотра')))
+}
+const dialog=$('dialog')
+function openForm(title,id,fields,submit){
+ dialog.innerHTML=`<div class="bar"><h2 id="search-title">${title}</h2>${action('close',t('Close','Закрыть'),'close')}</div>
+ <form id="${id}">${fields}<button class="confirm" type="submit">${submit}</button></form>`
+ dialog.showModal()
+}
+function saveLayout(i,message){
+ let persisted=true
+ try{localStorage.setItem(casesKey,JSON.stringify(cases))}catch{persisted=false}
+ dialog.close()
+ galleryIndex=i;list=false
+ main.innerHTML=library()
+ connectGallery()
+ announce(message+(persisted?'':t(' · This session only',' · Только на время просмотра')))
+ $('.gallery').children[i].querySelector('.plaque').focus({preventScroll:true})
+}
+function editCase(i){
+ const item=cases[i],creating=!item
+ const name=creating?'':caseName(i)
+ const finishes=[t('Walnut','Орех'),t('Amethyst','Аметист'),t('Jade','Нефрит')]
+ const removable=item&&cases.length>1&&!item.shelves.flat().length
+ openForm(creating?t('New bookcase','Новый шкаф'):t('Edit bookcase','Настроить шкаф'),'case-form',
+ `<label>${t('Name','Название')}<input id="case-name" required autofocus maxlength="32" pattern=".*[^ ].*" value="${escapeText(name)}" placeholder="${t('My journals','Мои дневники')}"></label>
+ <fieldset class="finishes"><legend>${t('Finish','Отделка')}</legend>${finishes.map((f,k)=>`<label data-finish="${k}"><input type="radio" name="finish" value="${k}" ${(item?.finish??i%3)===k?'checked':''}>${f}</label>`).join('')}</fieldset>
+ ${removable?`<button type="button" class="remove-case">${t('Remove empty bookcase','Убрать пустой шкаф')}</button>`:''}`,
+ creating?t('Create bookcase','Создать шкаф'):t('Save changes','Сохранить'))
+ const input=$('#case-name')
+ input.select()
+ input.oninput=()=>input.setCustomValidity('')
+ if(removable)$('.remove-case').onclick=()=>{
+  cases.splice(i,1)
+  saveLayout(Math.min(i,cases.length-1),t('Empty bookcase removed','Пустой шкаф убран'))
+ }
+ $('#case-form').onsubmit=e=>{
+  e.preventDefault()
+  const label=input.value.trim(),finish=Number(new FormData(e.target).get('finish'))
+  if(!label||cases.some((c,k)=>k!==i&&c.names.some(n=>n.toLowerCase()===label.toLowerCase()))){
+   input.setCustomValidity(label?t('Choose a different name','Выберите другое название'):t('Enter a name','Введите название'))
+   input.reportValidity();return
+  }
+  if(label===name&&finish===item?.finish)return dialog.close()
+  cases[i]={names:label===name?item.names:[label,label],finish,shelves:item?.shelves??[[],[]]}
+  saveLayout(i,creating?t('Bookcase created','Шкаф создан'):t('Bookcase updated','Шкаф обновлён'))
+ }
+}
+// Dragging and the accessible move form share one operation. "before" is a book ID, or -1 to append.
+function moveBook(id,i,j,before){
+ const [from,level]=where(id)
+ const source=cases[from].shelves[level],target=cases[i].shelves[j]
+ const old=source.indexOf(id)
+ const slot=before===-1?target.length:target.indexOf(before)
+ if(slot<0||source===target&&(slot===old||slot===old+1)){
+  dialog.close();announce(t('Already in this position','Книга уже на этом месте'));return
+ }
+ source.splice(old,1)
+ target.splice(slot-(source===target&&old<slot?1:0),0,id)
+ saveLayout(i,nameOf(id)+' → '+caseName(i)+' · '+shelfName(j))
+}
+function moveForm(id=book,preferred){
+ const options=cases.map((c,i)=>c.shelves.map((s,j)=>`<option value="${i},${j}">${escapeText(caseName(i))} · ${shelfName(j)}</option>`).join('')).join('')
+ openForm(t('Move book','Перенести книгу'),'move-form',`
+ <label>${t('Book','Книга')}<select id="moving">${books.map((b,k)=>`<option value="${k}">${nameOf(k)}</option>`).join('')}</select></label>
+ <label>${t('Destination','Куда')}<select id="destination">${options}</select></label>
+ <label>${t('Position','Положение')}<select id="position"></select></label>`,t('Move book','Перенести книгу'))
+ const moving=$('#moving'),destination=$('#destination'),position=$('#position')
+ moving.value=id
+ const location=()=>destination.value.split(',').map(Number)
+ function updatePositions(){
+  const [i,j]=location(),id=Number(moving.value)
+  const shelf=cases[i].shelves[j]
+  position.innerHTML=shelf.filter(k=>k!==id).map(k=>`<option value="${k}">${t('Before','Перед')} «${nameOf(k)}»</option>`).join('')+
+   `<option value="-1">${t('At the end','В конце')}</option>`
+  position.value=shelf.includes(id)?shelf[shelf.indexOf(id)+1]??-1:-1
+ }
+ function setBook(){
+  destination.value=(preferred||where(Number(moving.value))).join(',')
+  updatePositions()
+ }
+ moving.onchange=setBook;destination.onchange=updatePositions;setBook()
+ $('#move-form').onsubmit=e=>{
+  e.preventDefault()
+  moveBook(Number(moving.value),...location(),Number(position.value))
+ }
+}
+let dragged=null
+function clearTarget(){
+ $('.shelf.target')?.classList.remove('target')
+ $('.spine.before')?.classList.remove('before')
+}
+function finishDrag(){
+ clearTarget();$('.spine.lift')?.classList.remove('lift');dragged=null
+}
+function dropTarget(e){
+ const shelf=e.target.closest('.shelf')
+ if(!shelf||dragged===null)return
+ e.preventDefault()
+ const before=[...shelf.querySelectorAll('.spine')].find(el=>{
+  const box=el.getBoundingClientRect()
+  return e.clientX<box.left+box.width/2
+ })
+ return {shelf,before}
+}
+main.addEventListener('dragstart',e=>{
+ const spine=e.target.closest('.spine')
+ if(!spine)return
+ dragged=Number(spine.dataset.id)
+ e.dataTransfer.effectAllowed='move'
+ e.dataTransfer.setData('text/plain',nameOf(dragged))
+ spine.classList.add('lift')
+})
+main.addEventListener('dragover',e=>{
+ const target=dropTarget(e)
+ clearTarget()
+ if(!target)return
+ target.shelf.classList.add('target')
+ target.before?.classList.add('before')
+})
+main.addEventListener('drop',e=>{
+ const target=dropTarget(e),id=dragged
+ finishDrag()
+ if(!target)return
+ const {shelf,before}=target
+ moveBook(id,Number(shelf.dataset.case),Number(shelf.dataset.shelf),before?Number(before.dataset.id):-1)
+})
+main.addEventListener('dragend',finishDrag)
+main.addEventListener('contextmenu',e=>{
+ const spine=e.target.closest('.spine')
+ if(spine){e.preventDefault();moveForm(Number(spine.dataset.id))}
+})
+function search(){
+ if(dialog.open)return
+ dialog.innerHTML='<div class="bar"><h2 id="search-title">'+t('Search library','Поиск книг')+'</h2>'+action('close',t('Close','Закрыть'),'close')+'</div><input type="search" autofocus aria-label="'+t('Title or chapter','Книга или глава')+'" placeholder="'+t('Title or chapter…','Книга или глава…')+'"><div id="results">'+rows()+'</div>'
+ dialog.showModal()
+}
+realm.addEventListener('input',e=>{
+ if(e.target.matches('textarea'))drafts[room]=e.target.value
+ if(e.target.matches('input[type=search]'))$('#results').innerHTML=rows(e.target.value)
+})
+realm.onclick=e=>{
+ const button=e.target.closest('[data-act]')
+ if(!button)return
+ const a=button.dataset.act
+ if(a==='prev-case'||a==='next-case')return goToCase(galleryIndex+(a==='next-case'?1:-1))
+ if(a==='new-case')return editCase(cases.length)
+ if(a.startsWith('edit-'))return editCase(Number(a.slice(5)))
+ if(a==='move')return moveForm()
+ if(a.startsWith('fill-'))return moveForm(book,a.slice(5).split('-').map(Number))
+ if(a==='search')return search()
+ if(a==='close')return dialog.close()
+ if(a==='clean'){$('#preview').hidden=!$('#preview').hidden;chrome();return}
+ if(a==='language'){ru=!ru;show(room);return}
+ if(a==='smaller'||a==='larger'){
+  size=Math.max(15,Math.min(29,size+(a==='larger'?2:-2)))
+  $('.paper').style.setProperty('--size',size+'px');return
+ }
+ let dest=a
+ if(a.startsWith('book-')){
+  dialog.close();book=Number(a.slice(5));dest='reader'
+  galleryIndex=where(book)[0]
+ }
+ if(a==='shelf'||a==='list'){list=a==='list';dest='library'}
+ const nav=button.closest('nav')
+ show(dest)
+ const focus=nav?$('nav [aria-current]'):a==='shelf'||a==='list'?$('.segment [aria-pressed=true]'):$('h1')
+ focus.tabIndex=nav||a==='shelf'||a==='list'?0:-1
+ focus.focus({preventScroll:true})
+ window.scrollTo(0,0)
+}
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();search();return}
+ if(e.key==='Enter'&&e.target.matches('input[type=search]')){$('#results button')?.click();return}
+ if(dialog.open||e.target.matches('textarea,input')||e.altKey||e.ctrlKey||e.metaKey)return
+ if(['1','2','3'].includes(e.key))select(Number(e.key)-1)
+ if(e.key==='Escape'){
+  if($('#preview').hidden){$('#preview').hidden=false;chrome()}
+  else if(room!=='hall')show(room==='reader'?'library':'hall')
+ }
+})
+realm.dataset.theme=theme
+show(location.hash==='#library'?'library':room)
+</script>
+</html>

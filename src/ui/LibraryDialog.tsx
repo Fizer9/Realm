@@ -90,6 +90,9 @@ export function ObjectDialog({data,dialog,words,commit,close}:{data:Catalog;dial
     {!volume && kind!=='case' && (!item||mode==='move') && <label>Место размещения<select aria-label="Место размещения" required value={parent} onChange={e=>{setParent(e.target.value);setBefore('')}}>{!parent && <option value="">Выберите место</option>}{containers.map(i=><option key={i.id} value={i.id}>{kind==='book'?(data.cases.find(c=>c.id===i.place.parent)?.title??'')+' / ':''}{kind==='book'?shelfLabel(i,data.shelves):i.title}</option>)}</select></label>}
     {mode==='move' && <label>Положение<select aria-label="Положение" value={before} onChange={e=>setBefore(e.target.value)}><option value="">В конец</option>{siblings.map(i=><option key={i.id} value={i.id}>Перед «{kind==='shelf'?shelfLabel(i,data.shelves):i.title}»</option>)}</select></label>}
     {!mode&&kind==='case' && <label>Размер шкафа<select value={size} onChange={e=>setSize(e.target.value as typeof size)}>{options(sizes)}</select></label>}
+    {!mode&&kind==='case' && <div className="case-sample" data-theme={theme} aria-hidden="true">
+      <div className="case-crown"><h3>{name.trim()||materials[theme]}</h3></div>
+    </div>}
     {!mode&&kind==='case' && <label>Материал<select aria-label="Материал" value={theme} onChange={e=>setTheme(e.target.value as typeof theme)}>{options(materials)}</select></label>}
     {!mode&&kind==='book' && <>
     {volume?<label>Номер тома<input required type="number" min="1" max="4294967295" value={number||''} onChange={e=>setNumber(e.target.valueAsNumber)}/></label>:<label>Форма<select disabled={item?.place.appearance?.form==='volumes'} aria-label="Форма" value={a.form} onChange={e=>update('form',e.target.value as typeof a.form)}>{options(Object.fromEntries(Object.entries(forms).filter(([key])=>key!=='volume')))}</select></label>}

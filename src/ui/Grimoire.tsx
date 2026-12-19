@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { BubbleMenu } from '@tiptap/react/menus'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Highlight from '@tiptap/extension-highlight'
@@ -6,6 +7,9 @@ import type { JSONContent } from '@tiptap/react'
 import { Attachment, Ink } from './editorExtensions'
 import {useLibrary,problem,importPng} from './library'
 import { escapeLayers, useEscape } from '../navigation/useSpaces'
+
+// Tiptap dispatches a transaction when the options identity changes.
+const selectionOptions={placement:'bottom',offset:8} as const
 
 function useExtensions(){
   const {image}=useLibrary()
@@ -52,6 +56,11 @@ export function Grimoire({ draft, save }: { draft: JSONContent; save: (value: JS
     ['Повторить', '↷', undefined, () => chain().redo().run(), !editor.can().redo()],
   ]
   return <div className="book-page">
+    <BubbleMenu editor={editor} options={selectionOptions} className="selection-menu" role="group" aria-label="Выделенный текст">
+      {commands.filter(([name])=>['Жирный','Курсив','Подчёркивание','Цветовое выделение','Ссылка'].includes(name))
+        .map(([name,glyph,pressed,run])=><button key={name} type="button" title={name}
+          aria-label={'Выделение · '+name} aria-pressed={pressed} onMouseDown={e=>e.preventDefault()} onClick={run}>{glyph}</button>)}
+    </BubbleMenu>
     <div className="toolbar" data-expanded={expanded} role="group" aria-label="Форматирование">{commands.map(([name, glyph, pressed, run, disabled, shortcut]) =>
       <button key={name} data-main={['Жирный','Курсив','Заголовок','Маркированный список','Отменить'].includes(name)} title={shortcut?`${name} (${shortcut})`:name} aria-label={name} aria-pressed={pressed} disabled={disabled}
         onMouseDown={e => e.preventDefault()} onClick={run}>{glyph}</button>)}
