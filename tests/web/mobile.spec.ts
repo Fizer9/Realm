@@ -19,6 +19,10 @@ async function touchLibrary(page:Page) {
     await page.locator('.place-new').first().tap()
     await create(title,true)
   }
+  return touchControls(page)
+}
+
+async function touchControls(page:Page){
   const client=await page.context().newCDPSession(page)
   // Use browser touch input so native scrolling can cancel a pending drag.
   async function touch(type:'touchStart'|'touchMove'|'touchEnd'|'touchCancel', el?:Locator, x=.5, y=.5){
@@ -36,6 +40,7 @@ async function touchLibrary(page:Page) {
 
 test('горизонтальный жест по табличке переходит к соседнему шкафу',async({page})=>{
   const {touch,books}=await touchLibrary(page)
+  expect(await page.locator('.shelf-board').first().evaluate(el=>getComputedStyle(el,'::before').content)).toBe('none')
   await page.locator('.new-case').tap()
   const dialog=page.getByRole('dialog')
   await dialog.getByLabel('Название',{exact:true}).fill('Архив')
@@ -57,6 +62,8 @@ test('удержание корешка, порядок книг, отмена �
   await hold(books.first())
   await touch('touchEnd')
   await expect(ghost).toBeHidden()
+  await expect(page.getByRole('button',{name:'Открыть',exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Закрыть диалог'}).tap()
   await expect(page.locator('.reader,.move-notice,dialog[open]')).toHaveCount(0)
   await hold(books.last())
   await touch('touchMove',books.first(),.2)
@@ -130,14 +137,18 @@ test('сенсорное меню и сохранение библиотеки �
   await page.reload()
 
   await expect(page.locator('.shelf-book')).toHaveCSS('touch-action', 'auto')
-  await page.getByRole('button', { name: 'Действия: Север' }).tap()
+  await expect(page.locator('.shelf-slot .item-more')).toHaveCount(0)
+  const {hold,books,touch}=await touchControls(page)
+  await hold(books.first())
+  await touch('touchEnd')
   const deleteBook = page.getByRole('button', { name: 'Удалить книгу…', exact: true })
   await expect(deleteBook).toBeInViewport({ ratio: 1 })
   await deleteBook.tap()
   await page.getByRole('button', { name: 'Переместить книгу в корзину' }).tap()
   await expect(page.locator('.shelf-book')).toHaveCount(0)
   await page.getByRole('button', { name: 'Вернуть', exact: true }).tap()
-  await page.getByRole('button', { name: 'Действия: Север' }).tap()
+  await hold(books.first())
+  await touch('touchEnd')
   await page.getByRole('button', { name: 'Открыть', exact: true }).tap()
   await expect(editor).toHaveText('Первая экспедиция')
   await page.setViewportSize({ width: 320, height: 568 })

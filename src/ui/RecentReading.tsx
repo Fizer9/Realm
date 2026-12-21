@@ -32,7 +32,7 @@ export function RecentReading({open}:{open:(id:string)=>void}){
         <path fill="currentColor" d="M24 10l3 21 11 3-11 3-3 21-3-21-11-3 11-3Z"/>
       </svg>
     </span>
-    <span><small>Продолжить чтение</small><strong>{book.title}</strong>
+    <span><small>Недавняя запись</small><strong>{book.title}</strong>
       {page.title!==book.title&&<span>{page.title}</span>}</span>
     <Icon name="next"/>
   </button>

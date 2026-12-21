@@ -44,6 +44,27 @@ async function openGallery(page:Page){
   await expect(page.locator('.bookcase')).toHaveCount(catalog.cases.length)
 }
 
+test('поиск и значки в одном ряду, создание шкафа под последним рядом',async({page})=>{
+  await openGallery(page)
+  const tools=page.getByRole('navigation',{name:'Управление библиотекой'})
+  await expect(tools.getByRole('button',{name:'Астральная связь'})).toHaveText('')
+  await expect(tools.getByRole('button',{name:'Корзина',exact:true})).toHaveText('')
+  await expect(tools.getByRole('button')).toHaveCount(2)
+  const gallery=page.locator('.case-gallery')
+  const add=gallery.getByRole('button',{name:'Создать шкаф'})
+  for(const width of [320,390,660,661,1280]){
+    await page.setViewportSize({width,height:720})
+    const boxes=await tools.locator(':scope > *').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().toJSON()))
+    expect(boxes).toHaveLength(3)
+    expect(boxes.every(b=>b.left>=0&&b.right<=width&&Math.abs(b.y+b.height/2-boxes[0].y-boxes[0].height/2)<1)).toBe(true)
+    await gallery.evaluate(el=>el.scrollTop=el.scrollHeight)
+    await expect(add).toBeInViewport({ratio:1})
+    const button=(await add.boundingBox())!,last=(await gallery.locator('.bookcase').last().boundingBox())!
+    expect(button.y).toBeGreaterThan(last.y+last.height)
+    expect(button.width).toBeGreaterThanOrEqual(width<=660?44:40)
+  }
+})
+
 test('шкафы помещаются в галерее во время перестроения рядов',async({page})=>{
   await page.setViewportSize({width:1600,height:900})
   await openGallery(page)

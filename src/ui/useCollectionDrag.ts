@@ -52,7 +52,7 @@ function scrollAtEdge({x,y}:Point){
   return left!==row?.scrollLeft||top!==gallery?.scrollTop
 }
 
-export function useCollectionDrag(gallery:RefObject<HTMLElement|null>, enabled:boolean, lock:RefObject<boolean>, move:(subject:Subject,target:Target)=>void){
+export function useCollectionDrag(gallery:RefObject<HTMLElement|null>, enabled:boolean, lock:RefObject<boolean>, move:(subject:Subject,target:Target)=>void, menu:(subject:Subject,event:PointerEvent<HTMLElement>)=>void){
   const gesture=useRef<Gesture|null>(null)
   const suppressClick=useRef(false)
   const [drag,setDrag]=useState<(Subject & {touchBook:boolean})|null>(null)
@@ -88,12 +88,18 @@ export function useCollectionDrag(gallery:RefObject<HTMLElement|null>, enabled:b
     const touchStart=(e:TouchEvent)=>{
       if(e.touches.length>1)finish()
     }
+    // The synthetic click after releasing a long press can hit the newly opened menu.
+    const touchEnd=(e:TouchEvent)=>{
+      if(suppressClick.current&&e.cancelable&&e.target instanceof Element&&e.target.closest('.shelf-book'))e.preventDefault()
+    }
     wall.addEventListener('touchmove',touchMove,{passive:false})
+    wall.addEventListener('touchend',touchEnd,{passive:false})
     window.addEventListener('touchstart',touchStart,{passive:true})
     window.addEventListener('keydown',escape,true)
     window.addEventListener('blur',finish)
     return ()=>{
       wall.removeEventListener('touchmove',touchMove)
+      wall.removeEventListener('touchend',touchEnd)
       window.removeEventListener('touchstart',touchStart)
       window.removeEventListener('keydown',escape,true)
       window.removeEventListener('blur',finish)
@@ -135,8 +141,8 @@ export function useCollectionDrag(gallery:RefObject<HTMLElement|null>, enabled:b
       onPointerMove:(e:PointerEvent<HTMLElement>)=>{
         const g=gesture.current
         if(!g||g.pointer!==e.pointerId)return
+        const distance=Math.hypot(e.clientX-g.start.x,e.clientY-g.start.y)
         if(!g.active){
-          const distance=Math.hypot(e.clientX-g.start.x,e.clientY-g.start.y)
           if(g.touchBook){
             if(distance>swipeThreshold){
               suppressClick.current=true
@@ -147,6 +153,8 @@ export function useCollectionDrag(gallery:RefObject<HTMLElement|null>, enabled:b
           if(distance<7)return
           pickup(g)
         }
+        // Ignore finger jitter until a held book actually moves.
+        if(g.touchBook&&!g.point&&distance<=swipeThreshold)return
         g.point={x:e.clientX,y:e.clientY}
         if(g.touchBook){
           g.scroll??=window.setTimeout(()=>autoScroll(g),32)
@@ -159,7 +167,8 @@ export function useCollectionDrag(gallery:RefObject<HTMLElement|null>, enabled:b
         if(!g||g.pointer!==e.pointerId)return
         const t=g.point&&destination(g.subject.kind,{x:e.clientX,y:e.clientY})
         finish()
-        if(t)move(g.subject,t)
+        if(g.touchBook&&g.active&&!g.point)menu(g.subject,e)
+        else if(t)move(g.subject,t)
       },
       onLostPointerCapture:cancel,
       onPointerCancel:cancel,

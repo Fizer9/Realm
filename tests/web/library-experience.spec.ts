@@ -8,7 +8,7 @@ async function room(page:Page){
   await page.setViewportSize({width:1280,height:800})
 }
 async function cabinet(page:Page,title:string,size:string){
-  await page.getByRole('button',{name:/^(Создать шкаф|＋ Шкаф)$/}).click()
+  await page.getByRole('button',{name:'Создать шкаф',exact:true}).click()
   const dialog=page.getByRole('dialog',{name:'Новый шкаф'})
   await dialog.getByLabel('Название',{exact:true}).fill(title)
   await dialog.getByLabel('Размер шкафа').selectOption(size)
