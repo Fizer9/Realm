@@ -149,7 +149,10 @@ test('сенсорное меню и сохранение библиотеки �
 
 test('единственная панель навигации в Обители на телефоне и планшете',async({page})=>{
   await page.goto('/')
-  await expect(page.getByRole('button')).toHaveCount(6)
+  await expect(page.getByRole('navigation')).toHaveCount(1)
+  await expect(page.getByRole('navigation').getByRole('button')).toHaveCount(6)
+  await page.getByRole('button',{name:'Приостановить анимацию'}).tap()
+  await expect(page.getByRole('button',{name:'Запустить анимацию'})).toBeVisible()
   await expect(page.locator('.stage .world')).toBeVisible()
   for(const width of [320,390,660,661,720,760,768,800,820,900,1024]){
     await page.setViewportSize({width,height:1024})

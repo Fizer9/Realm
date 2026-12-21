@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0c22">
+<title>Realm · Обитель архимага</title>
+<style>
+  * { box-sizing: border-box }
+  :root {
+    color-scheme: dark;
+    --gold: #f5d49a;
+    --glass: linear-gradient(120deg,#292442db,#151329e8);
+    --edge: 1px solid #ebd8ff38;
+    font: 15px "Segoe UI",system-ui,sans-serif;
+    background: #0d0c22;
+    color: #fff9ed;
+  }
+  body {
+    margin: 0;
+    min-height: max(330px,100dvh);
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    isolation: isolate;
+    position: relative;
+  }
+  button {
+    color: inherit;
+    font: inherit;
+    border: none;
+    background: none;
+    cursor: pointer;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
+  svg { display: block; flex: none }
+  .icon { width: 22px; height: 22px }
+  .art, canvas, .art::after { position: absolute; inset: 0; width: 100%; height: 100% }
+  .art { overflow: hidden; z-index: -1; pointer-events: none }
+  .art::after {
+    content: "";
+    background: linear-gradient(90deg,#0d0b20da,#100c235c 37%,transparent 59%),
+                linear-gradient(0deg,#09091b88,transparent 25%);
+  }
+  header, .brand, .controls { display: flex; align-items: center }
+  header { justify-content: space-between; padding: max(3.4vh,env(safe-area-inset-top)) 5vw }
+  .brand { font: 23px Georgia,serif; text-transform: uppercase; letter-spacing: .19em; gap: 14px }
+  .crest { color: var(--gold); width: 38px; filter: drop-shadow(0 0 9px #ffc4793d) }
+  .controls { gap: 10px }
+  .controls button {
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    width: 44px;
+    height: 44px;
+    background: #13102680;
+    border: var(--edge);
+    color: #fff3da;
+  }
+  .controls .icon { width: 19px; height: 19px }
+  main { align-self: center; margin: 0 0 2vh 9vw; width: 44vw }
+  .eyebrow, small {
+    text-transform: uppercase;
+    color: var(--gold);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .2em;
+  }
+  .eyebrow { display: flex; align-items: center; gap: 14px }
+  .eyebrow::before { content: ""; width: 52px; height: 1px; background: currentColor; transform-origin: left }
+  .eyebrow::after {
+    content: ""; width: 6px; height: 6px; background: currentColor;
+    order: -1; transform: rotate(45deg); margin-right: -14px;
+  }
+  h1 {
+    margin: .24em 0 0;
+    font: min(7.55vw,12vh,148px)/1.01 Georgia,serif;
+    letter-spacing: -.044em;
+    text-shadow: 0 4px 25px #08031e35;
+  }
+  h1 span, h1 em { display: block; width: fit-content }
+  h1 em { color: var(--gold) }
+  main:not([data-room="hall"]) h1 { font-size: min(6.4vw,10vh,128px) }
+  main[data-room="observatory"] h1 { font-size: min(5.9vw,10vh,122px) }
+  .reading, nav {
+    border: var(--edge);
+    background: var(--glass);
+    backdrop-filter: blur(20px);
+    box-shadow: 0 14px 40px #07051845,inset 0 1px #ffffff08;
+  }
+  .reading {
+    position: relative;
+    display: flex;
+    gap: 17px;
+    align-items: center;
+    text-align: left;
+    width: min(390px,100%);
+    border-radius: 19px;
+    padding: 14px 20px 14px 14px;
+    margin-top: clamp(18px,5vh,50px);
+    overflow: hidden;
+    perspective: 500px;
+  }
+  .reading::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(108deg,transparent 28%,#fff2,transparent 62%);
+    transform: translateX(-100%);
+  }
+  .cover {
+    width: 61px;
+    flex: none;
+    color: #f8d398;
+    padding: 5px 4px 8px 7px;
+    border-radius: 3px 6px 6px 3px;
+    border: 1px solid #fdd28f69;
+    background: linear-gradient(90deg,#111533,#475c95 7%,#1d284d 12%,transparent 14%),
+                linear-gradient(145deg,#465d96,#19254d);
+    box-shadow: 2px 5px 12px #0005,inset 0 -3px #efce997a;
+    transform-origin: left;
+  }
+  .cover svg { border: 1px solid #f8d398ad; width: 100% }
+  small { font-size: 10px; letter-spacing: .14em }
+  .reading strong { display: block; font: 22px/1.2 Georgia,serif; margin: 5px 0 }
+  .chapter { color: #d1cadf; font-size: 13px }
+  .reading .icon { margin-left: auto; color: var(--gold) }
+  .return { display: flex; align-items: center; gap: 12px; margin-top: 28px; padding: 10px 0; color: var(--gold) }
+  .excerpt { font: 18px/1.55 Georgia,serif; max-width: 36ch; color: #eee5ff; margin: 22px 0 0 }
+  nav {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(6,minmax(0,1fr));
+    padding: 7px;
+    border-radius: 24px;
+    margin: 0 auto calc(clamp(12px,2.5vh,32px) + env(safe-area-inset-bottom));
+    width: min(96vw,clamp(660px,53vw,850px));
+  }
+  nav button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 11px 0;
+    border-radius: 17px;
+    color: #d2cde2;
+    font-size: 13px;
+    font-weight: 500;
+    position: relative;
+  }
+  nav .icon { width: 24px; height: 24px }
+  .indicator {
+    position: absolute;
+    inset: 7px auto 7px 7px;
+    width: calc((100% - 14px) / 6);
+    border-radius: 17px;
+    border: 1px solid #f9daa43b;
+    background: linear-gradient(#f5d49a24,#f5d49a10);
+    transform: translateX(calc(var(--index,0) * 100%));
+  }
+  nav [aria-current] { color: var(--gold) }
+  .short, [hidden] { display: none }
+  @media (hover:hover) {
+    .controls button:hover, .reading:hover { border-color: #f7da9f9e; background-color: #62547966 }
+    nav button:hover, .return:hover { color: #fff6da }
+    body:not(.paused) button:hover .icon { transform: translateY(-3px) }
+    body:not(.paused) .reading:hover .icon { transform: translateX(4px) }
+    body:not(.paused) .reading:hover .cover { transform: rotateY(-25deg) rotateZ(-3deg) }
+    body:not(.paused) .reading:hover::after { transform: translateX(100%); transition: transform .8s }
+  }
+  body:not(.paused) :is(button,.icon,.cover) { transition: color .25s,border-color .25s,transform .35s }
+  body:not(.paused) .indicator { transition: transform .55s cubic-bezier(.2,.85,.2,1) }
+  @media (max-width: 900px) {
+    main { margin-left: 6vw; width: 48vw }
+    .reading { gap: 11px; padding: 11px }
+    .reading strong { font-size: 19px }
+    .cover { width: 50px }
+    small { font-size: 9px }
+  }
+  @media (max-width: 680px) {
+    .brand { font-size: 18px; gap: 9px }
+    .crest { width: 30px }
+    .controls { gap: 6px }
+    .controls button { width: 40px; height: 40px }
+    nav { padding: 4px; border-radius: 17px }
+    .indicator { inset: 4px auto 4px 4px; width: calc((100% - 8px) / 6); border-radius: 13px }
+    nav button { gap: 5px; padding: 8px 0; font-size: clamp(9px,2.55vw,12px) }
+    nav .icon { width: 21px; height: 21px }
+    .short { display: block }
+    .long { display: none }
+    .eyebrow { font-size: 9px; letter-spacing: .14em }
+    .eyebrow::before { width: 32px }
+    .excerpt { font-size: 15px }
+  }
+  @media (max-aspect-ratio: 4/5) {
+    .art::after { background: linear-gradient(#0a071c50,transparent 22%,transparent 39%,#100e21cf 62%,#100e21 85%) }
+    main { align-self: end; width: 92vw; margin: 0 auto 4vh; text-align: center }
+    .eyebrow { justify-content: center; font-size: 10px }
+    .eyebrow::before, .eyebrow::after { display: none }
+    h1, main[data-room] h1 { font-size: min(13vw,6.4vh) }
+    main[data-room="observatory"] h1 { font-size: min(12vw,6vh) }
+    h1 span, h1 em, .return, .excerpt { margin-inline: auto }
+    .reading { margin: 2.6vh auto 0; width: min(345px,96%) }
+    .return, .excerpt { margin-top: 12px }
+  }
+  @media (max-height: 620px) {
+    header { padding-block: 8px }
+    .crest { width: 28px }
+    main { margin-bottom: 1vh }
+    h1, main[data-room] h1 { font-size: min(8vw,10vh) }
+    .reading, .return { margin-top: 12px; padding: 8px }
+    .cover { width: 44px }
+    nav { margin-bottom: 6px }
+    nav button { padding: 5px 0 }
+    .excerpt { margin-top: 10px; font-size: 14px }
+  }
+  @media (max-height: 620px) and (max-aspect-ratio: 4/5) {
+    h1, main[data-room] h1 { font-size: min(12vw,6vh) }
+  }
+  @media (max-height: 460px), (max-width: 680px) and (aspect-ratio > 4/5) {
+    .reading .cover { display: none }
+    .reading strong { font-size: 16px; margin: 2px 0 }
+    .reading { padding: 8px 14px }
+    .reading small { letter-spacing: .06em }
+    .eyebrow::before,.eyebrow::after { display: none }
+    nav button { gap: 3px }
+  }
+</style>
+<div class="art" aria-hidden="true">
+  <canvas id="sky"></canvas>
+  <canvas id="heavens"></canvas>
+  <canvas id="land"></canvas>
+  <canvas id="lights"></canvas>
+</div>
+<header>
+  <div class="brand">
+    <svg class="crest" aria-hidden="true" viewBox="0 0 40 46" fill="none" stroke="currentColor">
+      <path d="M20 1 35 23 20 45 5 23Z M20 6V40 M1 23H39 M10 12 30 34M10 34 30 12"/>
+      <circle cx="20" cy="23" r="14"/>
+      <path fill="currentColor" d="m20 6 3 14 12 3-12 3-3 14-3-14-12-3 12-3Z"/>
+    </svg>
+    Realm
+  </div>
+  <div class="controls">
+    <button id="replay" aria-label="Повторить анимацию" title="Повторить анимацию"></button>
+    <button id="playback"></button>
+  </div>
+</header>
+<main aria-live="polite">
+  <div class="eyebrow"></div>
+  <h1><span></span><em></em></h1>
+  <p class="excerpt" hidden>На рассвете море стало прозрачным. Под самым килем, в глубине, зажглись окна затонувшей башни.</p>
+  <button class="reading">
+    <span class="cover" aria-hidden="true">
+      <svg viewBox="0 0 48 68" fill="none" stroke="currentColor">
+        <circle cx="24" cy="34" r="16"/><circle cx="24" cy="34" r="14"/>
+        <path d="M24 3v62 M3 34h42 M11 21l26 26M37 21 11 47M4 10V4h6m28 0h6v6M4 58v6h6m28 0h6v-6"/>
+        <path fill="currentColor" d="M24 10l3 21 11 3-11 3-3 21-3-21-11-3 11-3Z"/>
+      </svg>
+    </span>
+    <span><small>Продолжить чтение</small><strong>Атлас Севера</strong><span class="chapter">Стеклянное море</span></span>
+  </button>
+  <button class="return" hidden>В Обитель</button>
+</main>
+<nav aria-label="Пространства"><div class="indicator"></div></nav>
+<script>
+'use strict'
+const $ = selector => document.querySelector(selector)
+const icons = {
+ hall:'M3 21V10l5 3V9l4-7 4 7v4l5-3v11zM10 21v-4a2 2 0 0 1 4 0v4M12 9v1',
+ library:'M3 4v16h4V4z M7 6h4v14H7z M12 5l4-1 5 15-4 1z M3 8h4m-4 9h8',
+ observatory:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M3 19C-3 14 21 0 22 6s-18 17-19 13M12 3V1m0 22v-2',
+ mastery:'M3 8l4-5h10l4 5-9 13zM3 8h18M8 8l4 13 4-13-4-5z',
+ forge:'M2 6h20c0 4-3 6-7 6v2c0 3 2 4 4 5H6c2-1 4-2 4-5v-2H7zM4 9h17',
+ companion:'M12 21C8 20 7 17 8 14 3 14 2 8 2 4c5 1 8 3 10 8 2-5 5-7 10-8 0 4-1 10-6 10 1 3 0 6-4 7ZM12 6V2M10 4h4',
+
+  next:'M3 12h17m-7-7 7 7-7 7', back:'M21 12H4m7-7-7 7 7 7',
+  replay:'M3 10a9 9 0 1 1 2 8M3 4v6h6', pause:'M8 5v14M16 5v14', play:'M6 4l13 8-13 8z'
+}
+function icon(name){return '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[name]+'"/></svg>'}
+
+// The seeded landscape from preview/interface.html is painted just once per size.
+// All layers share a coordinate system centred horizontally on the moon.
+function landscape() {
+ const w = $('.art').clientWidth, h = $('.art').clientHeight
+ const small = matchMedia('(max-aspect-ratio: 4/5)').matches
+ const W = 900 * w / h
+ const scale = small ? Math.min(.72,W/615) : Math.min(1,W/1230)
+ const x = W * (small ? .5 : .723), y = small ? 0 : (1-scale)*390
+ const L = -x/scale - 10, R = (W-x)/scale + 10
+ const topY = -y/scale, bottomY = (900-y)/scale
+ function layer(id, animated=false) {
+  const canvas = $(id)
+  const d = Math.min(devicePixelRatio, animated ? 1.5 : 2, 2560/w, 2000/h)
+  canvas.width = Math.round(w*d)
+  canvas.height = Math.round(h*d)
+  const ctx = canvas.getContext('2d')
+  ctx.scale(canvas.width/W,canvas.height/900)
+  ctx.translate(x,y)
+  ctx.scale(scale,scale)
+  return ctx
+ }
+ const heaven = layer('#heavens',true), lights = layer('#lights',true)
+ let c = layer('#sky')
+ const stars = [], flags = [], windows = []
+ let seed=1397
+ function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+ const between=(a,b)=>a+rnd()*(b-a)
+
+ const [top,mid,sky,light,far,ridge,stone,shadow,black,gold,white] =
+  ['#0d102a','#343065','#8064af','#f5afd3','#665096','#4b3c82','#292453','#171536','#0c0c20','#ffe3ab','#fff4db']
+ const cy = 267, rad = 92
+ function gradient(y1,y2,colors){
+  let g=c.createLinearGradient(0,y1,0,y2)
+  colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v))
+  return g
+ }
+ function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+ function disc(x,y,r,color){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill()}
+ function glow(x,y,r,color){
+  const g=c.createRadialGradient(x,y,0,x,y,r)
+  g.addColorStop(0,color);g.addColorStop(1,color.slice(0,7)+'00');disc(x,y,r,g)
+ }
+ function line(x,y,u,v,color,width=1){
+  c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=color;c.lineWidth=width;c.stroke()
+ }
+ function poly(color,...points){
+  c.beginPath();for(let i=0;i<points.length;i+=2)c.lineTo(points[i],points[i+1])
+  c.closePath();c.fillStyle=color;c.fill()
+ }
+ function star(x,y,s,color){
+  poly(color,x,y-s*1.5,x+s*.19,y-s*.21,x+s,y,x+s*.19,y+s*.21,x,y+s*1.5,x-s*.19,y+s*.21,x-s,y,x-s*.19,y-s*.21)
+ }
+
+ rect(L,topY,R-L,bottomY-topY,gradient(0,625,[top,mid,sky,light]))
+ glow(0,370,520,light+'a0')
+ for(let i=0;i<1600;i++){
+  const x=between(L,R),y=rnd()*540,s=rnd()**5*1.3+.28
+  c.globalAlpha=between(.24,.92)
+  if(i%40===0){stars.push([x,y,between(1.8,5)])}
+  else disc(x,y,s,white)
+ }
+ c.globalAlpha=1
+ glow(0,cy,rad*2.4,white+'9a')
+ c.save()
+ disc(0,cy,rad,gradient(cy-rad,cy+rad,[white,light]))
+ c.clip()
+ for(let i=0;i<900;i++)disc(between(-rad,rad),between(cy-rad,cy+rad),rnd()*8,sky+'09')
+ c.restore()
+ // Broken banks of clouds with lit edges.
+ for(let i=0;i<76;i++){
+  let u=between(L,R),v=between(136,577),size=between(40,245)
+  if(Math.abs(u)<160&&v<335)continue
+  for(let j=0;j<45;j++){
+   const k=between(-1,1),z=(1-k*k)*size
+   rect(u+k*size,v+between(-.09,.08)*z,between(1,z*.85),between(.3,3.1),white+'12')
+  }
+ }
+ c = layer('#land')
+ function crag(x1,y1,x2,y2,scale,points){
+  if(x2-x1<2){points.push(x2,y2);return}
+  const x=(x1+x2)/2,y=(y1+y2)/2+between(-scale,scale)
+  crag(x1,y1,x,y,scale*.57,points);crag(x,y,x2,y2,scale*.57,points)
+ }
+ function mountain(points,col,bottom){
+  let path=points.slice(0,2)
+  for(let i=2;i<points.length;i+=2)crag(points[i-2],points[i-1],points[i],points[i+1],Math.min(34,(points[i]-points[i-2])*.14),path)
+  poly(col,...path,points.at(-2),bottom,points[0],bottom)
+  return path
+ }
+ for(let j=0;j<3;j++){
+  const y=430+j*61,pts=[]
+  for(let u=L-80;u<R+150;u+=between(60,152)){
+   pts.push(u,y+between(-89,80)+100*Math.exp(-u*u/70000))
+  }
+  mountain(pts,gradient(y-65,620,[[far,ridge,stone][j],j===2?ridge:light]),670)
+ }
+ // Mirrored sky and distant glints on the water.
+ rect(L,620,R-L,bottomY,gradient(620,900,[ridge,stone,black]))
+ glow(-50,628,194,light+'a5')
+ for(let i=0;i<1550;i++){
+  let y=between(622,910),u=between(L,R)
+  rect(u,y,between(1,52),between(.3,1.6),Math.abs(u+70)<rnd()*130?white+'66':sky+'46')
+ }
+ function tower(u,y,b,height,flag=false){
+  let roof=b*between(1.15,2.2)
+  rect(u-b/2,y,b,height,stone)
+  rect(u-b/2,y,b*.25,height,ridge)
+  rect(u+b*.18,y,b*.32,height,shadow)
+  for(let k=0;k<3;k++)rect(u-b*.6,y+5*k,b*1.2,2,shadow)
+  poly(shadow,u-b*.65,y,u-b*.27,y-roof*.3,u,y-roof,u+b*.27,y-roof*.3,u+b*.65,y)
+  poly(ridge,u-b*.65,y,u-b*.27,y-roof*.3,u,y-roof,u-b*.11,y)
+  line(u,y-roof-13,u,y-roof+3,shadow,1.5)
+  if(flag)flags.push([u,y-roof-13])
+  for(let a=15;a<height-4;a+=14){
+   for(let b1=-b*.29;b1<b*.36;b1+=6){
+    let lit=rnd()>.49
+    rect(u+b1,y+a,1.9,5,lit?gold:shadow)
+    if(lit)glow(u+b1,y+a,7,gold+'6b')
+   }
+  }
+ }
+ // Old bridge, stronghold and the village at its feet.
+ rect(-430,526,407,9,stone)
+ for(let u=-416;u<-90;u+=34){
+  c.beginPath();c.arc(u,552,19,Math.PI,2*Math.PI);c.lineWidth=5;c.strokeStyle=stone;c.stroke()
+  rect(u+14,548,8,82,stone)
+ }
+ poly(stone,-464,540,-430,507,-372,520,-341,558,-322,633,-470,633)
+ poly(stone,-470,629,-320,620,-263,626,-238,619,-214,626,-166,624,-108,603,-89,650,-470,662)
+ mountain([-207,625,-117,562,-81,475,-39,458,37,470,120,454,150,541,235,581,308,605,382,638],gradient(453,645,[stone,shadow]),646)
+ for(let i=0;i<20;i++){
+  let u=between(-90,123)
+  tower(u,between(396,448)+Math.abs(u)*.32,between(8,24),72)
+ }
+ tower(44,360,35,120,true);tower(10,390,43,102)
+ tower(-19,354,23,110,true);tower(-43,403,32,95)
+ tower(85,409,25,72);tower(38,425,50,94);tower(-4,443,24,82)
+ for(let i=0;i<58;i++){
+  let u=between(-126,176),y=between(472,515)+Math.abs(u)*.29,b=between(9,24)
+  rect(u,y,b,22,stone);poly(shadow,u-2,y,u+b*.5,y-b*.6,u+b+2,y)
+  rect(u+3,y+4,3,5,gold);glow(u+4,y+5,10,gold+'a8')
+  if(y<507) windows.push([u+4,y+6])
+ }
+ mountain([-235,647,-122,560,-65,530,44,517,96,542,220,566,286,620,380,648],gradient(525,644,[stone,shadow]),649)
+ for(let i=0;i<260;i++){
+  let u=between(-149,240),y=between(535,611)+Math.abs(u)*.34
+  if(y<640)rect(u,y,between(1,8),between(2,19),shadow+'69')
+ }
+ for(let k=0;k<2;k++){
+  let u=-58+k*20
+  for(let j=0;j<27;j++){
+   let a=between(u,u+11-k*5)
+   line(a,538+k*6,a+between(-5,3),653,light+'25',between(.4,1.5))
+  }
+  glow(u,651,34,light+'b5')
+ }
+ function fir(u,y,s,color){
+  rect(u-s*.012,y-s,s*.024,s,color)
+  for(let k=1;k<21;k++){
+   let t=s*k/24,a=y-s+t
+   for(let dir of [-1,1]){
+    let b=u+t*dir*between(.09,.23)
+    poly(color,u,a-s*.13,b,a,u+(b-u)*.65,a-s*.008,b+dir*s*.012,a+s*.035,u,a+s*.014)
+   }
+  }
+ }
+ for(let j=0;j<2;j++){
+  for(let dir of [-1,1]){
+   let start=(dir===1?110:-154)-dir*j*36, end=dir===1?R:L,pts=[]
+   if((end-start)*dir<=0)continue
+   for(let u=start;(u-end)*dir<48;u+=dir*44){
+    let dist=Math.abs(u-start)
+    pts.push(u,720+j*126-Math.min(370,dist*.53)+between(-24,24)+Math.max(0,105-dist*.85))
+   }
+   pts[1]=bottomY+400
+   if(dir===-1){let rev=[];while(pts.length)rev.push(...pts.splice(-2));pts=rev}
+   if(pts.length<4)continue
+   let color=j?black:shadow,path=mountain(pts,color,bottomY+500)
+   for(let i=0;i<path.length;i+=6){
+    let u=path[i],s=Math.min(1,Math.abs(u-start)/260)*between(18,112)*(j+1)
+    if(s>4)fir(u,path[i+1]+6,s,color)
+   }
+  }
+ }
+ // Grain on the static layers keeps the gradients from banding.
+ const texture=document.createElement('canvas');texture.width=texture.height=160
+ const g=texture.getContext('2d'),noise=g.createImageData(160,160)
+ for(let i=0;i<noise.data.length;i+=4){
+  noise.data[i]=noise.data[i+1]=noise.data[i+2]=rnd()*255;noise.data[i+3]=13
+ }
+ g.putImageData(noise,0,0)
+ c.resetTransform()
+ rect(0,0,c.canvas.width,c.canvas.height,c.createPattern(texture,'repeat'))
+
+ const {sin,cos,PI} = Math, tau = 2*PI
+ const birds = Array.from({length: 11}, () => [between(-285,-115),between(305,405),between(4,10)])
+ const dust = Array.from({length: small ? 44 : 92}, () =>
+   [between(L,R),rnd(),between(.7,2.3),between(9,25)])
+
+ function firmament(t,room,progress) {
+  c = heaven
+  c.clearRect(L,topY,R-L,bottomY-topY)
+  for (const [x,y,r] of stars) {
+   c.globalAlpha = .58+.4*sin(t*1.8+x)
+   glow(x,y,16,white+'77')
+   star(x,y,r,white)
+  }
+  c.globalAlpha = 1
+  // A meteor with a tapering tail. Successive passes alternate sides of the moon.
+  const pass = Math.floor(t/6)
+  const age = (t%6-.35)/1.45
+  if (age>0 && age<1) {
+   const x = (pass%2 ? R-4 : -60)-age*330, y = 12+age*156
+   const tail = c.createLinearGradient(x,y,x+165,y-78)
+   tail.addColorStop(0,white)
+   tail.addColorStop(1,'#ffdfcc00')
+   c.globalAlpha = sin(PI*age)
+   poly(tail,x,y-1.3,x+165,y-78,x,y+1.3)
+   glow(x,y,18,white+'aa')
+   star(x,y,4,white)
+   c.globalAlpha = 1
+  }
+
+  // Engraved lunar dial with counter-rotating points of light.
+  c.save()
+  c.translate(0,cy)
+  c.globalAlpha = .35+.15*cos(t*1.6)
+  glow(0,0,200,white+'bf')
+  c.globalAlpha = 1
+  const entrance = Math.pow(Math.max(0,1-t/2),3)
+  for (const r of [114,118,162,238]) {
+   c.beginPath()
+   c.arc(0,0,r,-PI/2,tau*(1-entrance)-PI/2)
+   c.strokeStyle = gold+'99'
+   c.lineWidth = .85
+   c.stroke()
+  }
+  for (let i=0;i<120;i++) {
+   const a = tau*i/120 + t*.043 - entrance*.45
+   const dx = cos(a), dy = sin(a), r = 162 + (i%10 ? 4 : 12)
+   line(dx*162,dy*162,dx*r,dy*r,gold+'a6',.9)
+   if (i%15===0) {
+    glow(dx*162,dy*162,19,gold+'99')
+    star(dx*162,dy*162,(i===90 ? 16 : 8)+1.6*sin(t*2+i),white)
+   }
+  }
+  for (let i=0;i<3;i++) {
+   const a = i*tau/3 - t*.16 - .83
+   for (let j=0;j<24;j++) {
+    const angle = a+j*.013
+    disc(238*cos(angle),238*sin(angle),1.55-j*.06,gold)
+   }
+   glow(238*cos(a),238*sin(a),14,white+'bc')
+   star(238*cos(a),238*sin(a),5,white)
+  }
+  c.restore()
+
+  // Birds follow a rising arc, with different wing beats and short glides.
+  const flight = (t+5)%29-5
+  c.globalAlpha = Math.min(1,(flight+5)/3,(24-flight)/4)
+  for (const [u,v,s] of birds) {
+   const x = u+flight*34, y = v-127*sin(flight*.13)+5*sin(u+t*1.6)
+   const lift = s*(.32+.62*sin(t*7+v)*Math.max(0,sin(u+t*1.2)))
+   c.beginPath()
+   c.moveTo(x-s,y-lift)
+   c.quadraticCurveTo(x-s*.5,y-lift*.76-1,x,y)
+   c.quadraticCurveTo(x+s*.4,y-lift*.76-1,x+s,y-lift-1)
+   c.lineTo(x,y+s*.29)
+   c.fillStyle = shadow
+   c.fill()
+  }
+  c.globalAlpha = 1
+
+  if (room!=='hall') {
+   c.save()
+   c.translate(0,cy)
+   c.beginPath()
+   c.arc(0,0,rad,0,tau)
+   c.clip()
+   const eclipse = 1-Math.pow(1-progress,4)
+   disc((1-eclipse)*184,0,rad-3,gradient(-92,90,['#191940','#55407d']))
+   c.globalAlpha = eclipse
+   c.translate(0,-12)
+   c.scale(3.8,3.8)
+   c.translate(-12,-12)
+   c.lineWidth = .85
+   c.strokeStyle = gold
+   c.lineJoin = c.lineCap = 'round'
+   c.setLineDash([progress*115,.01+(1-progress)*115])
+   c.stroke(new Path2D(icons[room]))
+   c.restore()
+  }
+ }
+
+ function village(t) {
+  c = lights
+  c.clearRect(L,topY,R-L,bottomY-topY)
+  for (const [x,y] of flags) {
+   for (let i=0;i<35;i++) {
+    const wave = sin(i*.19-t*4+x)*i*.08
+    rect(x+i,y+wave,1.3,9-i*.25,gold)
+   }
+  }
+  for (const [x,y] of windows) {
+   c.globalAlpha = .35+.32*sin(t*2+x)*cos(t*.61+y)
+   glow(x,y,13,'#ffc275ce')
+   rect(x-1,y-2,2,4,white)
+  }
+  // Falling water accelerates, then breaks into expanding ripples.
+  for (let i=0;i<47;i++) {
+   const k = i%2, p = (t*(.76+i%7*.04)+i*.381)%1
+   const x = -57+k*20+i*7.31%(k ? 5 : 10)
+   const y = 538+k*6+p*p*100
+   c.globalAlpha = .5*sin(p*PI)
+   line(x,y,x-1,y+5+p*24,'#ffe5fc',.9)
+  }
+  c.globalAlpha = 1
+  glow(-43,650,42,light+'93')
+  for (let i=0;i<4;i++) {
+   const p = (t*.55+i*.25)%1
+   c.globalAlpha = .7*(1-p)
+   c.beginPath()
+   c.ellipse(-44,653+p*5,58*p,5*p,0,0,PI)
+   c.strokeStyle = white
+   c.stroke()
+  }
+  for (let i=0;i<55;i++) {
+   const x = -51+sin(i*31)*93+sin(i+t)*12
+   const y = 653+i*17.8%142
+   c.globalAlpha = .25+.24*sin(t*2.7+i)
+   rect(x,y,4+i%18,1.3,white)
+  }
+  for (const [u,phase,r,duration] of dust) {
+   const p = (t/duration+phase)%1
+   const x = u+22*sin(phase*240+t*.58), y = 880-p*460
+   c.globalAlpha = sin(p*PI)*(.63+.35*sin(t*2+u))
+   glow(x,y,r*6,'#ffb85d8c')
+   disc(x,y,r,gold)
+  }
+  c.globalAlpha = 1
+ }
+
+ return (t,room,progress) => {
+  firmament(t,room,progress)
+  village(t)
+ }
+}
+
+
+const rooms = {
+  hall: ['Обитель','Дом','Башня над облаками','Обитель','архимага'],
+  library: ['Библиотека','Книги','Атлас Севера','Стеклянное','море'],
+  observatory: ['Обсерватория','Звёзды','Башня над облаками','Астральная','обсерватория'],
+  mastery: ['Мастерство','Навыки','Башня над облаками','Чертог','мастерства'],
+  forge: ['Кузница','Кузница','Башня над облаками','Кузница','созидания'],
+  companion: ['Спутник','Спутник','Башня над облаками','Магический','спутник']
+}
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+const playback = $('#playback')
+let paused = motion.matches
+let elapsed = paused ? 2 : 0
+let entered = 0, lastFrame, frame, paint
+const main = $('main')
+const dock = $('nav')
+
+for (const [room,[name,short]] of Object.entries(rooms)) {
+  const button = document.createElement('button')
+  button.dataset.room = room
+  button.setAttribute('aria-label',name)
+  button.innerHTML = icon(room)+'<span class="long">'+name+'</span><span class="short">'+short+'</span>'
+  button.onclick = () => select(room)
+  dock.append(button)
+}
+$('.reading').insertAdjacentHTML('beforeend',icon('next'))
+$('.reading').onclick = () => select('library')
+$('.return').insertAdjacentHTML('afterbegin',icon('back'))
+$('.return').onclick = () => select('hall')
+document.addEventListener('keydown', event => {
+  if (event.key==='Escape') select('hall')
+})
+
+function reveal(element,delay,transform) {
+  element.animate([
+    {opacity:0, transform},
+    {opacity:1, transform:'none'}
+  ],{duration:880,delay,easing:'cubic-bezier(.18,.76,.22,1)',fill:'backwards'})
+}
+
+function select(room,replay=false) {
+  if (!replay && room===main.dataset.room) return
+  const focusMoved = main.contains(document.activeElement)
+  const [, ,label,first,second] = rooms[room]
+  main.dataset.room = room
+  entered = paused ? elapsed-1.1 : elapsed
+  $('.eyebrow').textContent = label
+  $('h1 span').textContent = first
+  $('h1 em').textContent = second
+  $('.reading').hidden = room!=='hall'
+  $('.return').hidden = room==='hall'
+  $('.excerpt').hidden = room!=='library'
+  dock.style.setProperty('--index',Object.keys(rooms).indexOf(room))
+  for (const button of dock.querySelectorAll('button')) {
+    if (button.dataset.room===room) {
+      button.setAttribute('aria-current','page')
+      if (focusMoved) button.focus({preventScroll:true})
+    } else button.removeAttribute('aria-current')
+  }
+  for (const a of main.getAnimations({subtree:true})) a.cancel()
+  if (!paused) {
+    if (replay) {
+      reveal($('.crest'),0,'rotate(-80deg) scale(.5)')
+      reveal(dock,440,'translateY(25px)')
+    }
+    const delay = replay ? 160 : 0
+    reveal($('.eyebrow'),delay,'translateX(-16px)')
+    reveal($('h1 span'),delay+80,'translateY(22px)')
+    reveal($('h1 em'),delay+190,'translateY(28px)')
+    for (const item of main.querySelectorAll(':is(p,button):not([hidden])')) {
+      reveal(item,delay+310,'translateY(18px)')
+    }
+  }
+  render()
+}
+
+function render() {
+  paint?.(elapsed,main.dataset.room,Math.min(1,(elapsed-entered)/1.1))
+}
+function tick(now) {
+  if (lastFrame!==undefined) elapsed += Math.min(.08,(now-lastFrame)/1000)
+  lastFrame = now
+  render()
+  frame = requestAnimationFrame(tick)
+}
+function syncPlayback() {
+  cancelAnimationFrame(frame)
+  lastFrame = undefined
+  const running = !paused && !document.hidden
+  document.body.classList.toggle('paused',paused)
+  playback.innerHTML = icon(paused ? 'play' : 'pause')
+  playback.title = paused ? 'Запустить анимацию' : 'Приостановить анимацию'
+  playback.setAttribute('aria-label',playback.title)
+  // Leave all controls visible and usable even if paused during the entrance.
+  if (paused) {
+    for (const a of document.getAnimations()) a.finish()
+    render()
+  }
+  if (running) frame = requestAnimationFrame(tick)
+}
+playback.onclick = () => {
+  paused = !paused
+  syncPlayback()
+}
+$('#replay').innerHTML = icon('replay')
+$('#replay').onclick = () => {
+  for (const a of document.getAnimations()) a.cancel()
+  elapsed = 0
+  paused = false
+  syncPlayback()
+  select('hall',true)
+}
+motion.onchange = () => {
+  paused = motion.matches
+  syncPlayback()
+}
+document.addEventListener('visibilitychange',syncPlayback)
+select('hall',true)
+syncPlayback()
+new ResizeObserver(() => {
+  paint = landscape()
+  render()
+}).observe($('.art'))
+</script>
+</html>

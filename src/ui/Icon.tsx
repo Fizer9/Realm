@@ -1,4 +1,7 @@
-const paths = {
+export const paths = {
+  replay:'M3 10a9 9 0 1 1 2 8M3 4v6h6',
+  pause:'M8 5v14M16 5v14',
+  play:'M6 4l13 8-13 8z',
   hall:'M3 21V10l5 3V9l4-7 4 7v4l5-3v11zM10 21v-4a2 2 0 0 1 4 0v4M12 9v1',
   library:'M3 4v16h4V4z M7 6h4v14H7z M12 5l4-1 5 15-4 1z M3 8h4m-4 9h8',
   observatory:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M3 19C-3 14 21 0 22 6s-18 17-19 13M12 3V1m0 22v-2',
