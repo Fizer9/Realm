@@ -1,6 +1,7 @@
 import {createDecipheriv, randomBytes} from 'node:crypto'
 import type {Page,Route} from '@playwright/test'
 import {test,expect} from './fixture'
+import {landscape} from './artwork'
 
 const repo='test-owner/library'
 const key=randomBytes(32)
@@ -109,9 +110,15 @@ test('переход на шифрование, потеря ответа и п�
         const dialog=device.getByRole('dialog')
         await dialog.getByLabel('Название',{exact:true}).fill(title)
         if(selector==='.place-new'){
-          await dialog.locator('summary').click()
+          await dialog.getByRole('tab',{name:'Отделка'}).click()
           await dialog.getByRole('radio',{name:'Замша'}).check()
           await dialog.getByRole('radio',{name:'Бронза'}).check()
+          await dialog.getByRole('tab',{name:'Обложка'}).click()
+          await dialog.locator('input[type=file]').setInputFiles(await landscape(page))
+          await dialog.getByLabel('Масштаб',{exact:true}).fill('175')
+          await dialog.getByLabel('По вертикали',{exact:true}).fill('25')
+          await dialog.getByRole('tab',{name:'Корешок',exact:true}).click()
+          await dialog.getByRole('tabpanel').getByLabel('Направление',{exact:true}).selectOption('down')
         }
         await dialog.locator('footer .primary').click()
         await expect(dialog).toBeHidden()
@@ -123,7 +130,12 @@ test('переход на шифрование, потеря ответа и п�
     await panel.getByText('Проверить и подключить').click()
     await sync(device)
     await device.locator('.connection-view > button').click()
-    await expect(device.locator('.shelf-book .binding[data-material=suede][data-finish=bronze]')).toBeVisible()
+    await expect(device.locator('.shelf-book .binding[data-material=suede][data-finish=bronze][data-direction=down]')).toBeVisible()
+    await device.locator('.shelf-book').click({button:'right'})
+    const cover=device.locator('dialog .book-summary .art-photo img')
+    await expect(cover).toHaveCSS('object-position','50% 25%')
+    await expect(cover).toHaveCSS('transform','matrix(1.75, 0, 0, 1.75, 0, 0)')
+    await device.keyboard.press('Escape')
     await device.locator('.shelf-book').click()
     await edit(device,device===page?'Секретная правка':'С телефона')
   }

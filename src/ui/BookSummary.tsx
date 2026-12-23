@@ -19,7 +19,8 @@ export function bookSummary(data:Catalog,book:Item,stats:ReadonlyMap<string,{wor
   const kind=bookKind(book)+(set?' · Томов: '+volumes.length:'')
   const counts=pageLabels(book).count+': '+pages+' · Слов: '+words
   const series=appearance.form==='volume'?bookLocation(data,book).group?.place.appearance:undefined
-  return {book,series,volumes,words,kind,counts,description:appearance.description}
+  const byline=[appearance.subtitle,appearance.author].filter(Boolean).join(' · ')
+  return {book,series,volumes,words,kind,counts,byline,description:appearance.description}
 }
 
 export function BookSummary({info,showTitle=false}:{info:ReturnType<typeof bookSummary>;showTitle?:boolean}){
@@ -28,6 +29,7 @@ export function BookSummary({info,showTitle=false}:{info:ReturnType<typeof bookS
     <BookBinding book={book} series={series} cover/>
     <div>
       {showTitle&&<strong>{book.title}</strong>}
+      {info.byline&&<span className="book-byline">{info.byline}</span>}
       <span className="book-kind">{kind}</span>
       {description&&<p>{description}</p>}
       <small>{counts}</small>

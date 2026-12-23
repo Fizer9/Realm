@@ -1,4 +1,5 @@
 import { test, expect } from './fixture'
+import {landscape} from './artwork'
 import type { Locator, Page } from '@playwright/test'
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
@@ -38,6 +39,29 @@ async function touchControls(page:Page){
   return {touch,hold,ghost,rows:page.locator('.shelf-drop'),books:page.locator('.shelf-book')}
 }
 
+test('перемещение рисунка пальцем и ползунками даёт одинаковый кадр',async({page})=>{
+  const {touch}=await touchLibrary(page)
+  await page.locator('.place-new').first().tap()
+  const dialog=page.getByRole('dialog')
+  await dialog.getByRole('tab',{name:'Обложка'}).tap()
+  await dialog.locator('input[type=file]').setInputFiles(await landscape(page))
+  await dialog.getByLabel('Масштаб',{exact:true}).fill('200')
+  await dialog.locator('.art-editor').evaluate(el=>el.scrollIntoView({block:'start'}))
+  const frame=dialog.locator('.art-crop')
+  const picture=dialog.locator('.design-front .art-photo img')
+  await expect(picture).toBeVisible()
+  await touch('touchStart',frame)
+  await touch('touchMove',frame,.25,.75)
+  await touch('touchEnd')
+  await expect(picture).toHaveCSS('object-position','65% 25%')
+  await dialog.getByRole('button',{name:'Сбросить кадр'}).tap()
+  await expect(picture).toHaveCSS('object-position','50% 50%')
+  await dialog.getByLabel('Масштаб',{exact:true}).fill('200')
+  await dialog.getByLabel('По горизонтали',{exact:true}).fill('65')
+  await dialog.getByLabel('По вертикали',{exact:true}).fill('25')
+  await expect(picture).toHaveCSS('object-position','65% 25%')
+})
+
 test('на телефоне изменение толщины сдвигает соседние книги без зазоров',async({page})=>{
   const {books}=await touchLibrary(page)
   const dialog=page.getByRole('dialog')
@@ -54,6 +78,7 @@ test('на телефоне изменение толщины сдвигает �
   await books.nth(1).tap()
   await page.getByRole('button',{name:'Действия страницы'}).tap()
   await dialog.getByRole('button',{name:'Оформление книги'}).tap()
+  await dialog.getByRole('tab',{name:'Корешок'}).tap()
   await dialog.getByLabel('Толщина').selectOption('manual')
   await dialog.getByLabel('Ширина в пикселях').fill('80')
   await dialog.getByRole('button',{name:'Сохранить',exact:true}).tap()
@@ -222,4 +247,50 @@ test('единственная панель навигации в Обители
       expect(a.bottom<=b.top||b.bottom<=a.top||a.right<=b.left||b.right<=a.left).toBe(true)
     }
   }
+})
+
+test('вкладки оформления на коротком экране и при появлении клавиатуры',async({page})=>{
+  await touchLibrary(page)
+  await page.locator('.place-new').first().tap()
+  const dialog=page.getByRole('dialog',{name:'Новая книга'})
+  const tabs=dialog.getByRole('tab')
+  const panel=dialog.getByRole('tabpanel')
+  const save=dialog.locator('footer .primary')
+  await dialog.getByLabel('Название',{exact:true}).fill('Атлас')
+  for(const [width,height] of [[390,540],[320,580],[740,390],[390,844]]){
+    await page.setViewportSize({width,height})
+    for(const tab of await tabs.all()){
+      await tab.tap()
+      await expect(tab).toHaveAttribute('aria-selected','true')
+      await expect(save).toBeInViewport({ratio:1})
+      expect(await panel.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
+      expect(await panel.evaluate(el=>el.clientHeight)).toBeGreaterThan(100)
+    }
+    if(process.env.REALM_CAPTURE_DESIGN)await page.screenshot({path:'.tools/book-window-'+width+'-'+height+'.png'})
+  }
+  await dialog.getByRole('tab',{name:'Обложка'}).tap()
+  const zoom=dialog.getByRole('button',{name:'Увеличить обложку'})
+  await zoom.tap()
+  await page.getByRole('button',{name:'Закрыть обложку'}).tap()
+  await expect(zoom).toBeFocused()
+  const input=panel.getByLabel('Подзаголовок')
+  await input.tap()
+  await page.evaluate(()=>{
+    Object.defineProperty(window.visualViewport,'height',{value:380,configurable:true})
+    window.visualViewport!.dispatchEvent(new Event('resize'))
+  })
+  await input.fill('Путевые заметки')
+  await expect(dialog).toHaveAttribute('data-keyboard','')
+  await expect(input).toBeFocused()
+  await expect.poll(async()=>input.evaluate(el=>{
+    const r=el.getBoundingClientRect(),p=el.closest('[role=tabpanel]')!.getBoundingClientRect()
+    return r.top>=p.top-1&&r.bottom<=p.bottom+1
+  })).toBe(true)
+  expect(await save.evaluate(el=>el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(380)
+  await page.evaluate(()=>{
+    Reflect.deleteProperty(window.visualViewport!,'height')
+    window.visualViewport!.dispatchEvent(new Event('resize'))
+  })
+  await expect(dialog).not.toHaveAttribute('data-keyboard','')
+  await expect(input).toHaveValue('Путевые заметки')
 })

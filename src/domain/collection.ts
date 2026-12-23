@@ -21,7 +21,49 @@ export type Treatment={
 }
 
 export type Kind='case'|'shelf'|'book'
-export type Appearance={treatment?:Treatment;form:typeof forms[number];height:typeof heights[number];thickness:'auto'|'manual';manualWidth:number;binding:string;trim:string;style:typeof styles[number];symbol:string;element:typeof elements[number];description:string}
+export const coverLayouts=['classic','grimoire','minimal','royal','illustrated','manuscript'] as const
+export const borderStyles=['auto','single','double','dotted'] as const
+export const typefaces=['auto','georgia','times','sans','mono','italic'] as const
+export const weights=['auto','normal','bold'] as const
+export const alignments=['start','center','end'] as const
+export const directions=['horizontal','up','down'] as const
+export const positions=['auto','before','after'] as const
+
+export type Lettering={
+  font:typeof typefaces[number]
+  weight:typeof weights[number]
+  size:number
+  spacing:number
+  align:typeof alignments[number]
+  direction:typeof directions[number]
+  colour:string
+  symbolSize:number
+  position:typeof positions[number]
+  showTitle:boolean
+  showSymbol:boolean
+  showDecorations:boolean
+}
+export type Artwork={jpeg:string;zoom:number;x:number;y:number}
+export type Appearance={
+  artwork?:Artwork
+  treatment?:Treatment
+  layout?:typeof coverLayouts[number]
+  border?:typeof borderStyles[number]
+  coverType?:Lettering
+  spineType?:Lettering
+  author?:string
+  subtitle?:string
+  form:typeof forms[number]
+  height:typeof heights[number]
+  thickness:'auto'|'manual'
+  manualWidth:number
+  binding:string
+  trim:string
+  style:typeof styles[number]
+  symbol:string
+  element:typeof elements[number]
+  description:string
+}
 export type Place={trashedPages?:Record<string,number>;parent:string|null;order:string;theme?:typeof materials[number];size?:typeof sizes[number];volumeNumber?:number;appearance?:Appearance}
 export type Item={id:string;title:string;etag:string;revision:number;place:Place;createdAt?:string;updatedAt?:string;tags?:string[];parentId?:string;links?:string[]}
 export const defaults:Appearance={form:'grimoire',height:'normal',thickness:'auto',manualWidth:38,binding:'#315b62',trim:'#dfc588',style:'bands',symbol:'✧',element:'astral',description:''}

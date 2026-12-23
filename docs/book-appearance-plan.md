@@ -26,7 +26,8 @@ Checked items below indicate implemented changes. The [browser checks](../tests/
 | P0 · Immediate fixes | Transparent lettering and smaller paragraph gaps | Compare the [reader example](modern-fantasy/reader.jpg) with the same cover and text after both fixes. |
 | P1 · Books and controls | Shelf, front covers, appearance dialog, sets and previews | Design a book, put it on a crowded shelf, then recognise it in the reader and after reopening. |
 | P2 · Reading and navigation | Paper, typography, contents, search and interaction states | Write and find a passage on a phone and on Windows in both lighting modes. |
-| P3 · Further customisation | Reusable designs and additional finishes | Try each idea on a copy of an existing library. Verify compatibility before saving any new fields. |
+| P3-A–C · Further customisation | Reusable styles, materials, lettering and artwork | Reopen a customised book on a second device and check its cover, spine and crop. |
+| P3-D · Book editor redesign | Four sections and a larger live preview | Create a book from the first section. Adjust an illustrated cover and spine on a phone without losing the draft or scrolling back to find Save. |
 
 The numbered sections describe the design. The [task list](#5-implementation-checklist) gives the work order. P0 can ship independently.
 
@@ -66,7 +67,7 @@ Keep the existing creation and appearance commands. Show a preview immediately u
 | For a collection, show the affected series bands on real volumes | Fine adjustments, then dimensions and description |
 | | Persistent Cancel and Create or Save actions |
 
-On phones, stack a compact preview above the controls. Collapse it to the spine strip when the keyboard opens. Keep the existing sticky actions reachable on short screens. Selecting a preset should never require opening advanced controls.
+On phones, stack a compact preview above the controls. When the keyboard opens, collapse the preview to the spine strip or hide it if there is too little room to edit. Keep the existing sticky actions reachable on short screens. Selecting a preset should never require opening advanced controls.
 
 | Starting preset | Binding and trim | Distinguishing detail |
 | --- | --- | --- |
@@ -146,16 +147,52 @@ Enter should still start a paragraph, Shift+Enter should still insert a line bre
 
 ### P3-A · Reusable designs, materials and finishes
 
-- [x] **P3.1 · Personal presets.** In the book editor, open [«Мои стили»](book-appearance/personal-styles.png) to save, rename, duplicate or delete a named style. Choose «Из другой книги» to copy a binding. Preview the result and use «Сравнить» before saving the book. The title, description, form, dimensions and volume number belong to the destination book.
-- [x] **P3.2 · Materials.** Open «Переплёт и размеры» to preview a [cover and spine](book-appearance/materials.png). The [shelf comparison](book-appearance/materials-shelf.png) shows leather, cloth, vellum, suede and lacquer from left to right, all in the same blue. Scrolls keep their rolled parchment and coloured tie.
+- [x] **P3.1 · Personal presets.** Under «Книга», open [«Мои стили»](book-appearance/personal-styles.png) to save, rename, duplicate or delete a named style. Choose «Из другой книги» to copy a binding. Preview the result and use «Сравнить» before saving the book. The title, description, form, dimensions and volume number belong to the destination book.
+- [x] **P3.2 · Materials.** Open «Отделка» to preview a [cover and spine](book-appearance/materials.png). The [shelf comparison](book-appearance/materials-shelf.png) shows leather, cloth, vellum, suede and lacquer from left to right, all in the same blue. Scrolls keep their rolled parchment and coloured tie.
 - [x] **P3.3 · Finishes.** Choose classic decoration, matte ink or gold, silver, bronze or copper foil. Adjust letter relief, decoration intensity, wear, corners, frame and bands. A collection controls the shared bands on its volumes. The [phone editor](book-appearance/materials-phone.png) keeps the preview above the controls.
 
 Named presets are saved on the device independently of book edits. Each saved book carries its own design through sync. Deleting a preset leaves existing books intact. Older books use the classic leather appearance when the optional treatment is absent. Update Windows clients before syncing books with new treatments because older Windows versions reject unfamiliar fields. The [shared test cases](../tests/binding-contract.json) cover browser and Windows validation.
 
-### P3 · Further customisation to prototype
-- [ ] **Cover layouts.** Try a centred seal, a title-led cover and a framed illustration. Explore independent title typefaces, border styles and emblem placement with long-title safeguards.
-- [ ] **Personal artwork.** Prototype cropping, repositioning, removal and a missing-image fallback. Preserve the spine design and readable title. Decide how to store and sync artwork before enabling saves.
-- [ ] **Compatibility.** For designs that need new data, define defaults for old books, inspect [Windows validation](../src-tauri/src/furniture.rs) and browser validation, and add common load, save and sync cases before rollout. Keep the earlier work on the current format.
+### P3-B · Cover layouts and typography
+
+- [x] **P3.4 · Cover layouts.** Open «Обложка» to compare [six layouts](book-appearance/layouts.png) using the current book. Classic keeps the original design. Grimoire has a circular seal, Minimalist leads with the title, Royal uses a crest, Illustrated has an engraved landscape and Manuscript uses a pen flourish. Add an author and subtitle, choose a frame and position the emblem above or below the title.
+- [x] **P3.5 · Independent lettering.** Switch between «Обложка» and [«Корешок»](book-appearance/spine-type.png) to adjust typeface, weight, size, tracking, direction, alignment and ink. Each side has separate controls for emblem size, visibility of the title, symbol and decorations, and a reset button. Long labels use wrapping and ellipses. The book menu shows the full title even when the binding hides it.
+
+The editor keeps the chosen ink and displays a contrasting colour if the contrast ratio against the base colour falls below 4.5 to 1. Horizontal titles read bottom to top on spines narrower than 32 px. They switch back automatically as the book grows.
+
+Author and subtitle stay with each book when applying a style or creating a volume. Personal styles include the layout and both sets of lettering. Existing books and styles open with classic defaults. Update Windows clients before syncing books that use the new fields.
+
+### P3-C · Personal artwork
+
+- [x] **Personal artwork.** Under «Обложка» choose «Добавить рисунок». A PNG, JPEG or WebP image up to 12 MiB and 32 megapixels opens in the [Illustrated layout](book-appearance/artwork.png). Drag the picture or use the [zoom and position sliders](book-appearance/artwork-phone.png). The frame keeps lettering on the textured cover and leaves the spine unchanged. «Сбросить кадр» centres the picture at 100%. «Убрать рисунок» restores the engraving. If a stored picture cannot be displayed, the cover uses the same engraving and the editor offers replacement.
+- [x] **Compatibility.** [Browser](../src/storage/artwork.ts) and [Windows](../src-tauri/src/furniture.rs) readers validate the optional picture and crop against [common cases](../tests/binding-contract.json). Books without a picture keep their existing layout. Update older Windows clients before syncing books with artwork.
+
+Saving includes a reduced JPEG of the **entire image**, including areas outside the crop. This lets you reframe it on another device. The longest edge is at most 512 pixels and the JPEG occupies at most 64 KiB before Base64 encoding. The picture travels with its book through the existing save and sync operations. Cancelling leaves no new attachment. Changing layouts hides the image but keeps it in the book. To remove it from the current book, choose «Убрать рисунок» and save. Previous versions may still contain it. Personal styles, style copies and new volumes omit the image.
+
+### P3-D · Book editor redesign
+
+Open the [book editor](book-appearance/desktop.png) and type a title to create a book immediately. The four tabs group related controls together. For example, «Корешок» shows both the spine width and the reading direction. The [expanded view](book-appearance/zoom.png) uses the same cover as the reader.
+
+#### Sections
+
+| Section | Controls | What the preview should show |
+| --- | --- | --- |
+| «Книга» | Title, placement or volume number, form, four starting presets, personal styles, copy from another book and description | Both sides of the selected design on the chosen shelf |
+| «Обложка» | Six layouts, artwork and crop, author, subtitle, frame, corners, cover lettering and emblem placement | A large front cover with the actual title and crop |
+| «Корешок» | Height, automatic or manual width, spine style, bands, spine lettering and emblem placement | The actual shelf width, neighbouring books and any change of text direction |
+| «Отделка» | Material, binding and trim colours, metal or ink, relief, wear, ornament intensity, shared symbol and element | The effect of each shared choice on both cover and spine |
+
+The cover and spine each control symbol visibility and size. «Отделка» selects the shared symbol. Collections control the bands of their volumes. Scrolls omit the material, frame and band controls. The direction setting shows the current spine width and explains the automatic fallback below 32 px.
+
+#### Behaviour and verification
+
+- [x] **D.1 · Navigation.** The editor opens on «Книга» with the title focused. The [tabs](../src/ui/DesignTabs.tsx) and footer stay in view. Each section remembers its scroll position while the editor is open. Arrow keys switch tabs. Home and End select the first and last tab.
+- [x] **D.2 · Preview.** Select the front cover to enlarge it. Escape or the close button returns focus to the preview. «Сравнить» displays the original design. Editing switches back to the draft. The [shared renderer](../src/ui/Binding.tsx) draws the cover, the actual-size spine and neighbouring books.
+- [x] **D.3 · Draft safety.** The [book dialog](../src/ui/LibraryDialog.tsx) keeps one draft. Switching tabs preserves the crop and unfinished colour input. Saving opens the first section with an invalid field and focuses it. «Сбросить» beside a heading restores that group. «Вернуть исходное» restores the design across tabs and preserves title, author, subtitle, description, form and placement. A failed save retains the draft for retry.
+- [x] **D.4 · Small screens.** A compact preview sits above the controls on a [phone](book-appearance/artwork-phone.png). Turning the phone sideways moves the preview beside the controls when space permits. The on-screen keyboard takes priority over the preview. Crop dragging captures touches within the frame and the surrounding controls scroll independently.
+- [x] **D.5 · Regression checks.** The [browser cases](../tests/web/book-design.spec.ts) cover creation, comparison, section resets, validation, cancellation, failed and unchanged saves. [Mobile checks](../tests/web/mobile.spec.ts) cover touch dragging and simulated keyboard resizing. [Sync](../tests/web/sync.spec.ts) and [Windows restart](../tests/native/experience-client.js) verify that the artwork and crop survive reopening.
+
+**End-to-end check.** Create a book from a preset. Add a picture, zoom and reposition it, then set the spine to horizontal. Change the width from 31 to 32 px and confirm the preferred direction returns. Switch back to the cover, compare and verify the crop is intact. Enter an invalid HEX colour, change sections and try to save. Correct the highlighted field, save, reopen and compare the shelf and reader with the preview. Repeat on a phone and in Windows.
 
 ## Release checks
 

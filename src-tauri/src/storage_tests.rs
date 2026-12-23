@@ -385,6 +385,32 @@ fn living_layout_moves_syncs_reopens_and_rejects_stale_or_occupied_edits() {
     let contract: Value =
         serde_json::from_str(include_str!("../../tests/binding-contract.json")).unwrap();
     place["appearance"]["treatment"] = contract["valid"].clone();
+    place["appearance"]["coverType"] = contract["letters"].clone();
+    place["appearance"]["spineType"] = contract["letters"].clone();
+    place["appearance"]["spineType"]["direction"] = json!("down");
+    place["appearance"]["author"] = json!("Мария");
+    place["appearance"]["subtitle"] = json!("Глава I");
+    place["appearance"]["layout"] = json!("illustrated");
+    place["appearance"]["artwork"] = contract["artwork"].clone();
+    for patch in contract["invalidArtwork"].as_array().unwrap() {
+        let mut invalid = place.clone();
+        invalid["appearance"]["artwork"]
+            .as_object_mut()
+            .unwrap()
+            .extend(patch.as_object().unwrap().clone());
+        let rejected = json!({"kind":"book","id":book,"etag":initial["etag"],"title":"Наблюдения","place":invalid});
+        assert!(change(rejected).is_err(), "{patch}");
+    }
+    place["appearance"]["border"] = json!("double");
+    for patch in contract["invalidLetters"].as_array().unwrap() {
+        let mut invalid = place.clone();
+        invalid["appearance"]["spineType"]
+            .as_object_mut()
+            .unwrap()
+            .extend(patch.as_object().unwrap().clone());
+        let rejected = json!({"kind":"book","id":book,"etag":initial["etag"],"title":"Наблюдения","place":invalid});
+        assert!(change(rejected).is_err(), "{patch}");
+    }
     for patch in contract["invalid"].as_array().unwrap() {
         let mut invalid = place.clone();
         invalid["appearance"]["treatment"]

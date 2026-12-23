@@ -1,7 +1,7 @@
 import {groups, rank, readingTarget, restoredPlacement, trashPlacement, type Catalog, type Entry} from '../domain/catalog'
 import {ordered, type Item, type Kind, type Place} from '../domain/collection'
 import {libraryState} from './libraryState'
-import {unchangedBook} from '../domain/appearance'
+import {newVolume,unchangedBook} from '../domain/appearance'
 import {personalStyles,type StyleStore} from './personalStyles'
 import type {CollectionRepository, Draft, LibraryRepository, PageRepository} from './ports'
 
@@ -38,7 +38,7 @@ export function collectionActions(repo:CollectionRepository, nextId:()=>string) 
         }
       } else if (kind === 'book' && place.appearance?.form === 'volumes') {
         await repo.put({kind:'book', createId:ids[1], title:'Том I', place:{
-          parent:saved.id, order:'8', volumeNumber:1, appearance:{...place.appearance, form:'volume'}
+          parent:saved.id, order:'8', volumeNumber:1, appearance:newVolume(place.appearance)
         }})
       }
       return saved

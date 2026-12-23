@@ -129,7 +129,7 @@ export function CollectionRoom({dialog,setDialog,groupId,setGroupId,removeBook,d
               const here=target?.parent===s.id&&target.before===b.id&&drag?.kind==='book'
               const hint=(anchor:HTMLButtonElement)=>({anchor,info})
               return <motion.div className="shelf-slot" data-insert={here} key={b.id} layout={reduced||resizing?false:'position'} layoutDependency={bi} transition={{duration:reduced?0:.16}} animate={{paddingLeft:here?insertWidth:0}} {...zone('book',s.id,b.id,books[bi+1]?.id??'')}>
-                <motion.button className="shelf-book" data-opening={opening===b.id} data-id={b.id} aria-label={b.title} aria-description={[info.kind,info.counts,info.description,spineAction,'Удерживайте корешок, чтобы перетащить книгу.'].filter(Boolean).join('. ')}
+                <motion.button className="shelf-book" data-opening={opening===b.id} data-id={b.id} aria-label={b.title} aria-description={[info.byline,info.kind,info.counts,info.description,spineAction,'Удерживайте корешок, чтобы перетащить книгу.'].filter(Boolean).join('. ')}
                   onPointerEnter={e=>{if(e.pointerType!=='touch'){spineHints.current?.pointer(hint(e.currentTarget))}}}
                   onPointerLeave={()=>spineHints.current?.pointer(null)}
                   onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))spineHints.current?.focus(hint(e.currentTarget))}}

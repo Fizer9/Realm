@@ -1,11 +1,15 @@
 import './binding.css'
+import './lettering.css'
+import {CoverArt} from './CoverArt'
+import {ArtworkImage} from './ArtworkImage'
 import type {CSSProperties} from 'react'
 import {width,defaults,type Item,type Appearance} from '../domain/collection'
-import {classic} from '../domain/appearance'
+import {classic,coverDefaults,spineDefaults} from '../domain/appearance'
 import {forms,heights} from './collectionLabels'
 
 import {luminance,contrastingInk} from './contrast'
 
+export const horizontalSpineWidth=32
 export const metals={gold:'#f3cd78',silver:'#d6e5f4',bronze:'#c5995e',copper:'#ec966d'}
 export function trimColour(a:Appearance){
   const finish=a.treatment?.finish??'classic'
@@ -38,40 +42,83 @@ export function Stamp({symbol,element}:{symbol?:string;element?:Appearance['elem
   return path?<svg aria-hidden="true" viewBox="0 0 24 24" fill={symbol==='✦'?'currentColor':'none'} stroke="currentColor" strokeWidth={element?2.3:1.6} strokeLinejoin="round" strokeLinecap="round"><path d={path}/></svg>:<>{symbol}</>
 }
 
+export function bindingInk(a:Appearance,colour:string){
+  const t=a.treatment??classic
+  const scroll=a.form==='scroll'
+  const metal=t.finish!=='classic'&&t.finish!=='ink'
+  const background=scroll?'#f1d9a4':a.binding
+  const candidate=colour==='auto'?(metal?trimColour(a):undefined):colour
+  if(candidate){
+    const surface=luminance(background)+.05,ink=luminance(candidate)+.05
+    if(Math.max(surface,ink)/Math.min(surface,ink)>=4.5)return candidate
+  }
+  return scroll?'#301e12':contrastingInk(background)
+}
+
+const families={
+  auto:undefined,georgia:'Georgia,serif',times:'"Times New Roman",serif',
+  sans:'"Segoe UI",Arial,sans-serif',mono:'"Courier New",monospace',italic:'Georgia,serif'
+}
+
 type BindingProps={a:Appearance;title:string;words?:number;cover?:boolean;collection?:Appearance;number?:number}
 export function Binding({a,title,words=0,cover=false,collection,number}:BindingProps){
   const t=a.treatment??classic
   const scroll=a.form==='scroll'
-  const metal=t.finish!=='classic'&&t.finish!=='ink'
+  const layout=cover?(a.layout??'classic'):'classic'
+  const letters=cover?(a.coverType??coverDefaults):(a.spineType??spineDefaults)
+  const {showTitle,showSymbol,showDecorations}=letters
+  const ink=bindingInk(a,letters.colour)
   const trim=trimColour(a)
-  const surface=luminance(a.binding)+.05, foil=luminance(trim)+.05
-  const legible=metal&&Math.max(surface,foil)/Math.min(surface,foil)>=4.5
-  const ink=scroll?'#301e12':legible?trim:contrastingInk(a.binding)
-  const corners=t.corners==='show'||(t.corners==='auto'&&(a.style==='filigree'||a.form==='grimoire'))
+  const ornate=layout==='royal'||layout==='grimoire'
+  const autoCorners=ornate||(layout==='classic'&&(a.style==='filigree'||a.form==='grimoire'))
+  const corners=t.corners==='show'||(t.corners==='auto'&&autoCorners)
+  const border=a.border??'auto'
+  const frameByLayout=border!=='auto'||ornate?'show':layout==='minimal'?'hide':'auto'
+  const frame=t.frame==='auto'?frameByLayout:t.frame
+  const picture=layout==='illustrated'?a.artwork:undefined
+  const art=picture||showDecorations&&layout!=='classic'&&layout!=='minimal'
+  const stamp=showSymbol&&!!a.symbol
+  const after=letters.position==='after'||(letters.position==='auto'&&layout==='minimal')
   const bands=collection?.treatment??(collection?classic:t)
   const size=width(a,words)
+  const wide=size>=horizontalSpineWidth
+  const direction=!cover&&!wide&&letters.direction==='horizontal'?'up':letters.direction
+  const long=title.length>16||/\S{7}/u.test(title)
+  const dense=cover&&!!(a.author||a.subtitle||number!==undefined)
   const css={'--leather':a.binding,'--trim':trim,'--title':ink,
+    '--letter-scale':letters.size/100,'--symbol-scale':letters.symbolSize/100,
+    '--letter-spacing':letters.spacing/100+'em','--letter-align':letters.align,
+    '--letter-family':families[letters.font],'--letter-weight':letters.weight==='auto'?undefined:letters.weight,
+    '--letter-style':letters.font==='auto'?undefined:letters.font==='italic'?'italic':'normal',
     '--strength':t.strength/100,'--band-strength':bands.strength/100,
     '--series':collection?.binding,'--series-trim':collection?trimColour(collection):undefined,
     '--emboss':luminance(ink)>.5?'#120904bc':'#fff5cd91',
     '--spine-width':size+'px','--book-height':heights[a.height]+'px',
     '--grain-offset':((title.codePointAt(0)??0)*13+title.length*7)%94+'px'} as CSSProperties
   const compact=!cover && a.height==='pocket'
-  return <span aria-hidden="true" style={css} data-wide={size>=32} data-compact={compact} data-long={cover&&(title.length>16||/\S{7}/u.test(title))}
+  return <span aria-hidden="true" style={css} data-wide={wide} data-compact={compact} data-long={cover&&long}
+    data-layout={cover?layout:undefined} data-border={cover?border:undefined} data-dense={dense}
+    data-direction={direction} data-after={after} data-decorated={showDecorations}
+    data-custom={cover?!!(a.coverType||dense||layout!=='classic'):!!a.spineType}
     data-material={scroll?undefined:t.material} data-finish={t.finish} data-relief={t.relief}
-    data-bands={scroll?undefined:bands.bands} data-band-finish={bands.finish} data-frame={scroll?undefined:t.frame}
+    data-bands={scroll?undefined:bands.bands} data-band-finish={bands.finish} data-frame={scroll?undefined:frame}
     className={['binding',a.form,a.style,a.element,cover?'cover':'',collection?'series':''].join(' ')}>
     {t.wear>0&&<span className="binding-wear" style={{opacity:t.wear/100}}/>}
-    <span className="binding-edge"/>
-    {cover && !scroll && corners &&
+    {showDecorations&&<span className="binding-edge"/>}
+    {cover && !scroll && corners && showDecorations &&
       <span className="corners">{[0,1,2,3].map(n=><svg key={n} viewBox="0 0 24 24" stroke="currentColor" fill="none">
         <path d={a.form==='grimoire'?'M0 22 5 17 5 10 10 5 17 5 22 0H0ZM2 2H6L2 6Z':'M0 21Q2 12 10 10T21 0M0 10C12 10 8 0 4 5S13 12 10 0M1 1 3 3'}/>
       </svg>)}</span>}
     {number!==undefined&&<span className="volume-number">{number}</span>}
-    {a.symbol && <span className="sigil"><Stamp symbol={a.symbol}/></span>}
-    <span className="spine-title">{title.trim()||forms[a.form]}</span>
-    {a.element!=='none'&&<span className="binding-accent"><Stamp element={a.element}/></span>}
-    <span className="binding-foot"/>
+    {cover&&a.author&&<span className="cover-author">{a.author}</span>}
+    {art?<span className="cover-art">
+      {picture?<ArtworkImage image={picture} fallback={<CoverArt layout={layout}/>}/>:<CoverArt layout={layout}/>}
+      {stamp&&<span className="sigil"><Stamp symbol={a.symbol}/></span>}
+    </span>:stamp&&<span className="sigil"><Stamp symbol={a.symbol}/></span>}
+    {showTitle&&<span className="spine-title">{title.trim()||forms[a.form]}</span>}
+    {cover&&a.subtitle&&<span className="cover-subtitle">{a.subtitle}</span>}
+    {showDecorations&&a.element!=='none'&&<span className="binding-accent"><Stamp element={a.element}/></span>}
+    {showDecorations&&<span className="binding-foot"/>}
   </span>
 }
 

@@ -5,6 +5,7 @@ import {groups,occupied,type Catalog} from '../domain/catalog'
 import type {Change,Destination} from '../application/library'
 import {problem} from './library'
 import {BookDesign} from './BookDesign'
+import {newVolume} from '../domain/appearance'
 
 export type DialogAnchor={trigger:HTMLElement;point?:{x:number;y:number}}
 export function LibraryDialog({title,onClose,children,anchor}:{title:string;onClose:()=>void;children:ReactNode;anchor?:DialogAnchor}){
@@ -56,10 +57,14 @@ export function ObjectDialog({data,dialog,stats,commit,close}:{data:Catalog;dial
   const [number,setNumber]=useState(item?.place.volumeNumber??(Math.max(0,...ordered(data.books,dialog.parent).map(v=>v.place.volumeNumber??0))+1))
   const [size,setSize]=useState(item?.place.size??'regular')
   const [name,setName]=useState(item?.title??''),[parent,setParent]=useState(dialog.parent??'')
-  const [before,setBefore]=useState(''),[original]=useState<Appearance>(item?.place.appearance??{...(volume?data.books.find(b=>b.id===dialog.parent)?.place.appearance:undefined)??defaults,form:volume?'volume' as const:'book' as const})
+  const [before,setBefore]=useState('')
+  const [original]=useState<Appearance>(()=>item?.place.appearance??(volume
+    ?newVolume(data.books.find(b=>b.id===dialog.parent)?.place.appearance??defaults)
+    :{...defaults,form:'book'}))
   const [theme,setTheme]=useState(item?.place.theme??'walnut'),[busy,setBusy]=useState(false),[error,setError]=useState('')
   const [open,setOpen]=useState(true)
   const [a,setA]=useState(original)
+  const [importing,setImporting]=useState(false)
   const designing=!mode&&kind==='book'
   const collection=data[groups[kind]]
   const containers=kind==='shelf'?data.cases:data.shelves
@@ -84,10 +89,10 @@ export function ObjectDialog({data,dialog,stats,commit,close}:{data:Catalog;dial
   const identity=<>{mode!=='move' && <label>Название<input data-initial-focus required={kind!=='shelf'} maxLength={250} value={name} onChange={e=>setName(e.target.value)}/></label>}
     {!volume && kind!=='case' && (!item||mode==='move') && <label>Место размещения<select aria-label="Место размещения" required value={parent} onChange={e=>{setParent(e.target.value);setBefore('')}}>{!parent && <option value="">Выберите место</option>}{containers.map(i=><option key={i.id} value={i.id}>{kind==='book'?(data.cases.find(c=>c.id===i.place.parent)?.title??'')+' / ':''}{kind==='book'?shelfLabel(i,data.shelves):i.title}</option>)}</select></label>}</>
   return <LibraryDialog title={designing&&item?.place.appearance?.form==='volumes'?'Оформление собрания':heading} onClose={()=>{if(!busy)close()}}><form onSubmit={async e=>{
-    e.preventDefault();if(busy)return;setBusy(true);setError('')
+    e.preventDefault();if(busy||importing)return;setBusy(true);setError('')
     try{await commit(submission());close()}
     catch(err){setError(problem(err))}finally{setBusy(false)}
-  }}><fieldset disabled={busy}>
+  }}><fieldset disabled={busy||importing}>
     {mode==='clearTitle'?<p>Снять табличку «{name}» с полки?</p>:mode==='delete'?<p>{blocked?'Сначала переместите содержимое через меню полки или книги. После этого предмет можно удалить.':'Удалить пустой предмет из библиотеки?'}</p>:<>
     {!designing&&identity}
     {mode==='move' && <label>Положение<select aria-label="Положение" value={before} onChange={e=>setBefore(e.target.value)}><option value="">В конец</option>{siblings.map(i=><option key={i.id} value={i.id}>Перед «{kind==='shelf'?shelfLabel(i,data.shelves):i.title}»</option>)}</select></label>}
@@ -97,11 +102,12 @@ export function ObjectDialog({data,dialog,stats,commit,close}:{data:Catalog;dial
     </div>}
     {!mode&&kind==='case' && <label>Материал<select aria-label="Материал" value={theme} onChange={e=>setTheme(e.target.value as typeof theme)}>{options(materials)}</select></label>}
     {designing&&<BookDesign data={data} item={item} parent={parent} stats={stats} name={name} number={number}
-        a={a} original={original} change={setA}>
+        a={a} original={original} change={setA} importing={setImporting}>
       {identity}
       {volume&&<label>Номер тома<input required type="number" min="1" max="4294967295" value={number||''} onChange={e=>setNumber(e.target.valueAsNumber)}/></label>}
     </BookDesign>}</>}
     <footer>
+    {importing&&<small role="status">Подготовка рисунка…</small>}
     {error&&<p role="alert">{error}</p>}
     {designing&&!item&&<label><input type="checkbox" checked={open} onChange={e=>setOpen(e.target.checked)}/> Сразу открыть</label>}
     <button type="button" onClick={close}>Отмена</button><button className="primary" disabled={blocked}>{busy?'Сохранение…':mode==='clearTitle'?'Удалить название':mode==='delete'?'Удалить':mode==='move'?'Переместить':item?'Сохранить':'Создать'}</button></footer>

@@ -37,9 +37,11 @@ test('коллекция, перенос мышью, переплёт, поис�
     await dlg.locator('.forms input[value="'+form+'"]').check()
     const chosen=await dlg.getByLabel('Место размещения').inputValue()
     expect(chosen).toBe(await page.locator('.wood-shelf').nth(Number(shelf)).getAttribute('data-before'))
-    await dlg.locator('summary').click()
+    await dlg.getByRole('tab',{name:'Корешок'}).click()
     await dlg.locator('.heights input[value="'+height+'"]').check();await dlg.getByLabel('Толщина').selectOption('manual')
-    await dlg.getByRole('slider',{name:'Ширина',exact:true}).fill(w);await dlg.getByLabel(form==='scroll'?'Лента':'Переплёт',{exact:true}).fill(binding)
+    await dlg.getByRole('slider',{name:'Ширина',exact:true}).fill(w)
+    await dlg.getByRole('tab',{name:'Отделка'}).click()
+    await dlg.getByLabel(form==='scroll'?'Лента':'Переплёт',{exact:true}).fill(binding)
     await dlg.getByLabel('Сразу открыть').uncheck()
     await dlg.getByRole('button',{name:'Создать',exact:true}).click();await expect(dlg).toHaveCount(0)
   }

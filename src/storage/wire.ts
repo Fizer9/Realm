@@ -1,5 +1,6 @@
 import type { Entry, Meta } from '../domain/catalog'
 import {validFinish} from '../domain/appearance'
+import {validArtwork} from './artwork'
 import { forms, heights, materials, sizes, type Item } from '../domain/collection'
 import { parse } from '../formats/markdown'
 import type { JSONContent } from '@tiptap/react'
@@ -135,6 +136,8 @@ export function validatePlace(dir:string,place:Item['place']) {
   return !!a && forms.includes(a.form) && heights.includes(a.height) && validFinish(a) && ['auto','manual'].includes(a.thickness) &&
     Number.isInteger(a.manualWidth) && a.manualWidth>=16 && a.manualWidth<=80 &&
     typeof a.description==='string' && utf8(a.description).length<=8192 &&
+    [a.author,a.subtitle].every(s=>s==null||typeof s==='string'&&Array.from(s).length<=160) &&
+    (a.artwork==null||validArtwork(a.artwork)) &&
     (a.form==='volume'?Number.isInteger(place.volumeNumber) && (place.volumeNumber??0)>0 && (place.volumeNumber??0)<=4294967295:place.volumeNumber==null)
 }
 

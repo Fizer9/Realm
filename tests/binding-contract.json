@@ -1,4 +1,17 @@
 {
+  "artwork":{"x":12,"y":85,"zoom":210,"jpeg":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCACWASwDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/2Q=="},
+  "invalidArtwork":[
+    {"x":-1},{"y":101},{"zoom":99},{"zoom":301},{"x":1.25},{"jpeg":"/9j/2Q=="},
+    {"jpeg":"https://example.invalid/a.png"},{"extra":true}
+  ],
+  "letters": {
+    "font":"times","weight":"bold","size":105,"spacing":-2,"align":"start","direction":"horizontal",
+    "colour":"#fae7ac","symbolSize":120,"position":"after","showTitle":true,"showSymbol":true,"showDecorations":false
+  },
+  "invalidLetters": [
+    {"size":74},{"size":131},{"weight":"heavy"},{"spacing":-4},{"symbolSize":151},{"colour":"gold"},
+    {"align":"outside"},{"font":"missing"},{"direction":"left"},{"position":"middle"},{"showTitle":1},{"extra":true}
+  ],
   "valid": {"material":"cloth","finish":"copper","relief":"pressed","strength":75,"wear":35,"corners":"show","frame":"hide","bands":"auto"},
   "invalid": [{"material":"stone"},{"finish":"paint"},{"relief":"puffy"},{"strength":101},{"wear":-1},{"wear":12.5},{"corners":true},{"frame":"unknown"},{"bands":null},{"extra":1}]
 }

@@ -58,7 +58,105 @@ impl Treatment {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Lettering {
+    font: String,
+    weight: String,
+    size: u8,
+    spacing: i8,
+    align: String,
+    direction: String,
+    colour: String,
+    symbol_size: u8,
+    position: String,
+    show_title: bool,
+    show_symbol: bool,
+    show_decorations: bool,
+}
+
+fn color(s: &str) -> bool {
+    s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|c| c.is_ascii_hexdigit())
+}
+
+impl Lettering {
+    fn valid(&self) -> bool {
+        matches!(
+            self.font.as_str(),
+            "auto" | "georgia" | "times" | "sans" | "mono" | "italic"
+        ) && matches!(self.weight.as_str(), "auto" | "normal" | "bold")
+            && matches!(self.align.as_str(), "start" | "center" | "end")
+            && matches!(self.direction.as_str(), "horizontal" | "up" | "down")
+            && matches!(self.position.as_str(), "auto" | "before" | "after")
+            && (self.colour == "auto" || color(&self.colour))
+            && (75..=130).contains(&self.size)
+            && (-3..=15).contains(&self.spacing)
+            && (60..=150).contains(&self.symbol_size)
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Artwork {
+    jpeg: String,
+    zoom: u16,
+    x: u8,
+    y: u8,
+}
+
+impl Artwork {
+    fn valid(&self) -> bool {
+        const LIMIT: usize = 64 * 1024;
+        if !(100..=300).contains(&self.zoom)
+            || self.x > 100
+            || self.y > 100
+            || self.jpeg.len() > LIMIT.div_ceil(3) * 4
+        {
+            return false;
+        }
+        let Ok(raw) = crate::crypto::decode(&self.jpeg) else {
+            return false;
+        };
+        if raw.len() > LIMIT || !raw.starts_with(&[255, 216]) || !raw.ends_with(&[255, 217]) {
+            return false;
+        }
+        // Same JPEG frame bounds as src/storage/artwork.ts.
+        let word = |i: usize| u16::from_be_bytes([raw[i], raw[i + 1]]) as usize;
+        let mut i = 2;
+        while i + 4 <= raw.len() {
+            let size = word(i + 2);
+            if raw[i] != 255 || size < 2 || i + 2 + size > raw.len() - 2 {
+                return false;
+            }
+            match raw[i + 1] {
+                0xc0 | 0xc2 => {
+                    return size >= 11
+                        && (1..=512).contains(&word(i + 5))
+                        && (1..=512).contains(&word(i + 7));
+                }
+                0xda | 0xd9 => return false,
+                _ => i += size + 2,
+            }
+        }
+        false
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Appearance {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artwork: Option<Artwork>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub border: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover_type: Option<Lettering>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spine_type: Option<Lettering>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subtitle: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub treatment: Option<Treatment>,
     pub form: String,
@@ -76,6 +174,13 @@ impl Default for Appearance {
     fn default() -> Self {
         Self {
             treatment: None,
+            artwork: None,
+            layout: None,
+            border: None,
+            cover_type: None,
+            spine_type: None,
+            author: None,
+            subtitle: None,
             form: "grimoire".into(),
             height: "normal".into(),
             thickness: "auto".into(),
@@ -143,9 +248,6 @@ pub fn check(dir: &str, place: Option<&Place>) -> Result<()> {
     }
     if dir == BOOKS {
         let a = p.appearance.as_ref().ok_or("Нет оформления книги")?;
-        let color = |s: &str| {
-            s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|c| c.is_ascii_hexdigit())
-        };
         if !matches!(
             a.form.as_str(),
             "scroll" | "book" | "grimoire" | "volumes" | "volume"
@@ -160,6 +262,16 @@ pub fn check(dir: &str, place: Option<&Place>) -> Result<()> {
                 "astral" | "fire" | "nature" | "ice" | "none"
             )
             || a.treatment.as_ref().is_some_and(|t| !t.valid())
+            || a.artwork.as_ref().is_some_and(|image| !image.valid())
+            || !matches!(
+                a.layout.as_deref(),
+                None | Some("classic" | "grimoire" | "minimal" | "royal" | "illustrated" | "manuscript")
+            )
+            || !matches!(a.border.as_deref(), None | Some("auto" | "single" | "double" | "dotted"))
+            || a.cover_type.as_ref().is_some_and(|t| !t.valid())
+            || a.spine_type.as_ref().is_some_and(|t| !t.valid())
+            || a.author.as_ref().is_some_and(|s| s.chars().count() > 160)
+            || a.subtitle.as_ref().is_some_and(|s| s.chars().count() > 160)
             || a.description.len() > 8192
             || a.symbol.chars().count() > 4
         {
