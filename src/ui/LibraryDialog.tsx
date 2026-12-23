@@ -1,10 +1,10 @@
 import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
 import {defaults,ordered,type Item,type Kind,type Appearance} from '../domain/collection'
-import {elements,forms,heightNames,materials,sizes,shelfLabel,styles} from './collectionLabels'
+import {materials,sizes,shelfLabel} from './collectionLabels'
 import {groups,occupied,type Catalog} from '../domain/catalog'
 import type {Change,Destination} from '../application/library'
 import {problem} from './library'
-import {Binding} from './Binding'
+import {BookDesign} from './BookDesign'
 
 export type DialogAnchor={trigger:HTMLElement;point?:{x:number;y:number}}
 export function LibraryDialog({title,onClose,children,anchor}:{title:string;onClose:()=>void;children:ReactNode;anchor?:DialogAnchor}){
@@ -50,16 +50,17 @@ export function LibraryDialog({title,onClose,children,anchor}:{title:string;onCl
 const options=(values:Record<string,string>)=>Object.entries(values).map(([key,name])=><option key={key} value={key}>{name}</option>)
 export type DialogState={kind:Kind;item?:Item;parent:string|null;volume?:boolean;mode?:'move'|'delete'|'clearTitle'}
 export type Submission = (Change & {open:boolean}) | {move:Destination}
-export function ObjectDialog({data,dialog,words,commit,close}:{data:Catalog;dialog:DialogState;words:number;commit:(change:Submission)=>Promise<void>;close:()=>void}){
+export function ObjectDialog({data,dialog,stats,commit,close}:{data:Catalog;dialog:DialogState;stats:ReadonlyMap<string,{words:number}>;commit:(change:Submission)=>Promise<void>;close:()=>void}){
   const {kind,item,mode}=dialog
   const volume=dialog.volume || item?.place.appearance?.form==='volume'
   const [number,setNumber]=useState(item?.place.volumeNumber??(Math.max(0,...ordered(data.books,dialog.parent).map(v=>v.place.volumeNumber??0))+1))
   const [size,setSize]=useState(item?.place.size??'regular')
   const [name,setName]=useState(item?.title??''),[parent,setParent]=useState(dialog.parent??'')
-  const [before,setBefore]=useState(''),[a,setA]=useState(item?.place.appearance??{...(volume?data.books.find(b=>b.id===dialog.parent)?.place.appearance:undefined)??defaults,form:volume?'volume' as const:'book' as const})
+  const [before,setBefore]=useState(''),[original]=useState<Appearance>(item?.place.appearance??{...(volume?data.books.find(b=>b.id===dialog.parent)?.place.appearance:undefined)??defaults,form:volume?'volume' as const:'book' as const})
   const [theme,setTheme]=useState(item?.place.theme??'walnut'),[busy,setBusy]=useState(false),[error,setError]=useState('')
   const [open,setOpen]=useState(true)
-  function update<K extends keyof Appearance>(key:K,value:Appearance[K]){setA(v=>({...v,[key]:value}))}
+  const [a,setA]=useState(original)
+  const designing=!mode&&kind==='book'
   const collection=data[groups[kind]]
   const containers=kind==='shelf'?data.cases:data.shelves
   const siblings=ordered(collection,parent||null).filter(i=>i.id!==item?.id)
@@ -80,37 +81,30 @@ export function ObjectDialog({data,dialog,words,commit,close}:{data:Catalog;dial
       remove:mode==='delete',open:!item&&kind==='book'&&open
     }
   }
-  return <LibraryDialog title={heading} onClose={()=>{if(!busy)close()}}><form onSubmit={async e=>{
-    e.preventDefault();setBusy(true);setError('')
+  const identity=<>{mode!=='move' && <label>Название<input data-initial-focus required={kind!=='shelf'} maxLength={250} value={name} onChange={e=>setName(e.target.value)}/></label>}
+    {!volume && kind!=='case' && (!item||mode==='move') && <label>Место размещения<select aria-label="Место размещения" required value={parent} onChange={e=>{setParent(e.target.value);setBefore('')}}>{!parent && <option value="">Выберите место</option>}{containers.map(i=><option key={i.id} value={i.id}>{kind==='book'?(data.cases.find(c=>c.id===i.place.parent)?.title??'')+' / ':''}{kind==='book'?shelfLabel(i,data.shelves):i.title}</option>)}</select></label>}</>
+  return <LibraryDialog title={designing&&item?.place.appearance?.form==='volumes'?'Оформление собрания':heading} onClose={()=>{if(!busy)close()}}><form onSubmit={async e=>{
+    e.preventDefault();if(busy)return;setBusy(true);setError('')
     try{await commit(submission());close()}
     catch(err){setError(problem(err))}finally{setBusy(false)}
   }}><fieldset disabled={busy}>
     {mode==='clearTitle'?<p>Снять табличку «{name}» с полки?</p>:mode==='delete'?<p>{blocked?'Сначала переместите содержимое через меню полки или книги. После этого предмет можно удалить.':'Удалить пустой предмет из библиотеки?'}</p>:<>
-    {mode!=='move' && <label>Название<input autoFocus required={kind!=='shelf'} maxLength={250} value={name} onChange={e=>setName(e.target.value)}/></label>}
-    {!volume && kind!=='case' && (!item||mode==='move') && <label>Место размещения<select aria-label="Место размещения" required value={parent} onChange={e=>{setParent(e.target.value);setBefore('')}}>{!parent && <option value="">Выберите место</option>}{containers.map(i=><option key={i.id} value={i.id}>{kind==='book'?(data.cases.find(c=>c.id===i.place.parent)?.title??'')+' / ':''}{kind==='book'?shelfLabel(i,data.shelves):i.title}</option>)}</select></label>}
+    {!designing&&identity}
     {mode==='move' && <label>Положение<select aria-label="Положение" value={before} onChange={e=>setBefore(e.target.value)}><option value="">В конец</option>{siblings.map(i=><option key={i.id} value={i.id}>Перед «{kind==='shelf'?shelfLabel(i,data.shelves):i.title}»</option>)}</select></label>}
     {!mode&&kind==='case' && <label>Размер шкафа<select value={size} onChange={e=>setSize(e.target.value as typeof size)}>{options(sizes)}</select></label>}
     {!mode&&kind==='case' && <div className="case-sample" data-theme={theme} aria-hidden="true">
       <div className="case-crown"><h3>{name.trim()||materials[theme]}</h3></div>
     </div>}
     {!mode&&kind==='case' && <label>Материал<select aria-label="Материал" value={theme} onChange={e=>setTheme(e.target.value as typeof theme)}>{options(materials)}</select></label>}
-    {!mode&&kind==='book' && <>
-    {volume?<label>Номер тома<input required type="number" min="1" max="4294967295" value={number||''} onChange={e=>setNumber(e.target.valueAsNumber)}/></label>:<label>Форма<select disabled={item?.place.appearance?.form==='volumes'} aria-label="Форма" value={a.form} onChange={e=>update('form',e.target.value as typeof a.form)}>{options(Object.fromEntries(Object.entries(forms).filter(([key])=>key!=='volume')))}</select></label>}
-    {!item&&<small className="form-hint">{{book:'Книга со страницами по порядку',grimoire:'Разделы и связи между записями',scroll:'Одна длинная запись',volumes:'Собрание с отдельными томами',volume:'Часть собрания'}[a.form]}</small>}
-    {(item || name) && <div className="binding-preview"><Binding a={a} title={name} words={words}/><Binding a={a} title={name} cover/></div>}
-    <details open={!!item}><summary>Переплёт и размеры</summary><div className="appearance-grid">
-    <label>Высота<select aria-label="Высота" value={a.height} onChange={e=>update('height',e.target.value as typeof a.height)}>{options(heightNames)}</select></label>
-    <label>Толщина<select aria-label="Толщина" value={a.thickness} onChange={e=>update('thickness',e.target.value as typeof a.thickness)}><option value="auto">По объёму текста</option><option value="manual">Вручную</option></select></label>
-    {a.thickness==='manual'&&<label>Ширина · {a.manualWidth} px<input type="range" min="16" max="80" value={a.manualWidth} onChange={e=>update('manualWidth',Number(e.target.value))}/></label>}
-    <label>Переплёт<input type="color" value={a.binding} onChange={e=>update('binding',e.target.value)}/></label>
-    <label>Украшения<input type="color" value={a.trim} onChange={e=>update('trim',e.target.value)}/></label>
-    <label>Корешок<select aria-label="Корешок" value={a.style} onChange={e=>update('style',e.target.value as typeof a.style)}>{options(styles)}</select></label>
-    <label>Символ<select aria-label="Символ" value={a.symbol} onChange={e=>update('symbol',e.target.value)}>{['✧','☾','❧','✦','◇','☼',''].map(s=><option value={s} key={s}>{s||'Без символа'}</option>)}</select></label>
-    <label>Стихия<select aria-label="Стихия" value={a.element} onChange={e=>update('element',e.target.value as typeof a.element)}>{options(elements)}</select></label>
-    <label>Описание<input value={a.description} onChange={e=>update('description',e.target.value)}/></label></div></details>
-    {!item&&<label><input type="checkbox" checked={open} onChange={e=>setOpen(e.target.checked)}/> Сразу открыть</label>}</>}</>}
+    {designing&&<BookDesign data={data} item={item} parent={parent} stats={stats} name={name} number={number}
+        a={a} original={original} change={setA}>
+      {identity}
+      {volume&&<label>Номер тома<input required type="number" min="1" max="4294967295" value={number||''} onChange={e=>setNumber(e.target.valueAsNumber)}/></label>}
+    </BookDesign>}</>}
+    <footer>
     {error&&<p role="alert">{error}</p>}
-    <footer><button type="button" onClick={close}>Отмена</button><button className="primary" disabled={blocked}>{mode==='clearTitle'?'Удалить название':mode==='delete'?'Удалить':mode==='move'?'Переместить':item?'Сохранить':'Создать'}</button></footer>
+    {designing&&!item&&<label><input type="checkbox" checked={open} onChange={e=>setOpen(e.target.checked)}/> Сразу открыть</label>}
+    <button type="button" onClick={close}>Отмена</button><button className="primary" disabled={blocked}>{busy?'Сохранение…':mode==='clearTitle'?'Удалить название':mode==='delete'?'Удалить':mode==='move'?'Переместить':item?'Сохранить':'Создать'}</button></footer>
     </fieldset></form></LibraryDialog>
 }
 

@@ -1,0 +1,148 @@
+# Realm book appearance and customisation
+
+**Design direction** — Keep the warm, illustrated library. Give each book a recognisable silhouette, a readable title and one distinctive detail. A writer should be able to pick a finished design in one click and recognise it later among a dozen similar books.
+
+## Implemented in P0 and P1
+
+See the [shelf](book-appearance/shelf.png), [desktop editor](book-appearance/desktop.png), [phone controls](book-appearance/phone-detail.png) and [paragraph spacing](book-appearance/paragraphs.png). These captures use sample books in the browser build. The shelf keeps the existing bottom-to-top reading direction so wrapped titles read from the left column to the right. Volume numbers sit above the lower band.
+
+Checked items below indicate implemented changes. The [browser checks](../tests/web/book-design.spec.ts) cover the editor, saved text, touch sizing, series appearance and a simulated Windows write failure. A native WebView2 review at multiple display scales and a complete contrast audit of custom colours remain open. P2 and P3 are still proposals.
+
+## Delivery order
+
+| Priority | Work | How to judge it |
+| --- | --- | --- |
+| P0 · Immediate fixes | Transparent lettering and smaller paragraph gaps | Compare the [reader example](modern-fantasy/reader.jpg) with the same cover and text after both fixes. |
+| P1 · Books and controls | Shelf, front covers, appearance dialog, sets and previews | Design a book, put it on a crowded shelf, then recognise it in the reader and after reopening. |
+| P2 · Reading and navigation | Paper, typography, contents, search and interaction states | Write and find a passage on a phone and on Windows in both lighting modes. |
+| P3 · Further customisation | Reusable designs and additional finishes | Try each idea on a copy of an existing library. Verify compatibility before saving any new fields. |
+
+The numbered sections describe the design. The [task list](#5-implementation-checklist) gives the work order. P0 can ship independently.
+
+## Original issues
+
+In the [walnut cabinet](living-library-150/after-walnut.png), the bindings repeat the same two horizontal rules, small symbol and vertical title. A short scroll has little room for its name. In the [earlier Windows editor](living-library/windows-binding.png), choosing a finish means guessing from a list and inspecting a small sample.
+
+The original [dialog](../src/ui/LibraryDialog.tsx) waited for a title before showing a new book. Its [styles](../src/ui/living-library.css) gave covers a fixed 79 × 106 px footprint, and the elemental accent was a thin shadow that disappeared on plain bindings and scrolls. Fix these issues before adding more options.
+
+## 1. Prove the design on a real shelf
+
+**First priority — keep the leather visible behind labels.** The [binding styles](../src/ui/living-library.css) painted a solid `var(--leather)` rectangle behind each title and symbol on non-scroll bindings. On a narrow spine, a long title can hide most of the grain and shading. Make the backgrounds of `.spine-title` and `.sigil` transparent on spines and front covers. Let the grain and curved highlights run continuously between and around the letters. Use contrasting ink and a subtle embossed edge that follows the lettering.
+
+Build one comparison shelf using [Binding](../src/ui/Binding.tsx). Show the same titles and dimensions before and after, first in walnut and then in birch. Include several untouched defaults, two books of the same colour, a long Cyrillic title, a scroll, a grimoire and a three-volume set. Review at normal zoom before polishing enlarged covers.
+
+| Form | At shelf size | On the front |
+| --- | --- | --- |
+| Book | Rounded leather, restrained edge lighting, quiet title area | Inset hinge, fine frame, title above a small maker’s mark |
+| Grimoire | Heavier bands and a single stamped emblem | Angular corner pieces and a larger central seal with space for the title |
+| Scroll | Rolled parchment with a coloured tie and a clear label | Partly opened sheet with the same tie and seal |
+| Volumes | Aligned series bands and a legible number on each spine | Shared frame with individual title, number and colour |
+
+Use the existing plain, banded and filigree styles to vary the decoration. Plain leaves the leather uninterrupted, bands cast a soft shadow, and filigree uses fine corner linework. Keep the light direction consistent with the cabinet. Reserve the brightest metal for the focal detail.
+
+**Fit the title first.** At 16–31 px, use one vertical line and remove secondary ornament when space runs short. At 32–80 px, allow balanced wrapping without breaking short words unnecessarily. Preserve the full title on focus and hover and in the accessible name. Check the pocket height with a long title. Keep automatic growth and manual sizing intact.
+
+**Decision point.** Compare the two shelves in greyscale as well as colour. Can someone distinguish the forms, pick out the series and find a named book? If the answer depends on enlarging the artwork, simplify the binding before proceeding.
+
+## 2. Make the book the centre of the editor
+
+Keep the existing creation and appearance commands. Show a preview immediately using a temporary form label until the writer enters a title. Keep the title field focused and allow immediate creation with defaults.
+
+| Desktop preview, kept in view | Controls, in order |
+| --- | --- |
+| Enlarged front cover with live title | Title, form and relevant placement or volume fields |
+| Actual-size spine beside neighbouring books on the selected shelf | Four illustrated presets with visible selection |
+| For a collection, show the affected series bands on real volumes | Fine adjustments, then dimensions and description |
+| | Persistent Cancel and Create or Save actions |
+
+On phones, stack a compact preview above the controls. Collapse it to the spine strip when the keyboard opens. Keep the existing sticky actions reachable on short screens. Selecting a preset should never require opening advanced controls.
+
+| Starting preset | Binding and trim | Distinguishing detail |
+| --- | --- | --- |
+| Observatory | Midnight blue and pale gold | Crescent and filigree |
+| Herbarium | Moss green and antique brass | Leaf and plain leather |
+| Ember | Oxblood and copper | Star and raised bands |
+| Frost | Slate blue and silver | Diamond and a fine frame |
+
+Show each preset on the selected form. Offer paired colour swatches, a custom colour picker, illustrated spine styles and named symbol buttons including None. Render the element as a small accent on the stamp or tie. Hide controls that cannot affect the selected form. Keep automatic thickness as the default and reveal the slider only for manual sizing.
+
+**Try it safely.** Restore original returns to the opening design. Cancel discards the entire draft. Presets change only binding, trim, style, symbol and element. They preserve the title, description, form, size, shelf and volume number. Keep existing designs when reopening a book.
+
+## 3. Carry the same design through Realm
+
+- Keep one appearance draft in the dialog. Derive preset selection from the draft values. Use the existing [Appearance fields](../src/domain/collection.ts) without a stored preset ID or migration.
+- Use the same binding renderer for the preview, shelf, drag image, volume grid and reader. Pass the same series colours and number wherever a volume appears. The dialog and reader now use the series colours from the shelf.
+- Keep preset application and comparison rules in the domain. Route saves through [the existing application operation](../src/application/library.ts). Skip unchanged edits, retain the draft on failure and allow retry. Preserve existing identifiers, pages and sync behaviour.
+- Verify each replacement against the original before retiring old controls. Defer uploaded artwork, new stored materials and animation until the shelf and editor pass review.
+
+## 4. Reduce the gap after Enter
+
+In the book editor, start with `0.25em` of extra space between consecutive paragraphs, about 4 px at a 16 px font size. The original [editor styles](../src/ui/living-library.css) left paragraph margins to the browser. Set the gap explicitly in the editor and reading preview. Keep the reader’s line spacing setting for wrapped lines.
+
+Enter should still start a paragraph, Shift+Enter should still insert a line break, and pressing Enter twice should leave an intentional blank line. Keep saved Markdown and spacing around headings and lists unchanged.
+
+**Check the result.** Type two short paragraphs and one long enough to wrap. Compare the gaps on desktop and mobile, then save and reopen. A single Enter should add only a small gap beyond the normal line spacing.
+
+## 5. Implementation checklist
+
+### P0 · Fix the two most visible distractions
+
+- [x] Remove the opaque title and symbol backgrounds in the shared binding. Compare a narrow spine and a large cover with the lettering hidden and visible. Grain must continue through the spaces inside letters.
+- [x] Set the gap between consecutive body paragraphs to `0.25em`. Test Enter, Shift+Enter and double Enter at 16, 18 and 26 px. Check the [Markdown round trip](../src/formats/markdown.ts) so an intentional empty paragraph survives reopening.
+
+### P1 · Spines, covers and materials
+
+- [x] **Shape.** Give the spine a rounded shoulder, a narrow highlight and a soft shadow where it meets the shelf. Align bottoms across all four heights. Check that adjacent shadows do not merge into black stripes.
+- [x] **Texture.** Keep the grain at a consistent physical scale across sizes. Inspect two identical books side by side for stretched patterns, seams and obvious repetition. Keep variations stable across reloads.
+- [x] **Trim.** Draw raised bands with a lit edge, fine filigree at the corners and a genuinely plain option. Scale line weights for small spines. Inspect gold, silver and dark custom trim against light and dark bindings.
+- [x] **Lettering.** Compare both vertical reading directions on the same shelf and choose one consistent default. Test short titles, 250-character titles, unbroken words, numerals and Cyrillic capitals. Prevent a single stranded letter on the last line.
+- [x] **Emblems.** Give the built-in symbols consistent stroke weight and optical alignment. Verify the same shapes on Windows and in the browser. Preserve unfamiliar saved symbols and reclaim the space when None is selected.
+- [x] **Element accents.** Give astral, fire, nature and ice distinct shapes as well as colours. With the symbol turned off, place the accent on a band, edge or tie. With both options off, leave the surface clear.
+- [x] **Front cover.** Reserve separate space for the hinge, title, emblem, frame and page edges. Give short titles breathing room and long titles extra lines. Compare the reader thumbnail, volume cover and enlarged preview for matching proportions.
+- [x] **Scroll.** Replace the rectangular front-cover treatment with rolled ends, a parchment face and a tie. Show what each colour changes. Check that the shortest scroll still has a readable title.
+- [x] **Touch sizing.** The old [mobile styles](../src/ui/living-library.css) widened a single binding to at least 40 px. Preserve the chosen visual width inside a touch target of at least 44 px. Test adjacent 16 px books for accidental opens, overlaps and excessive gaps.
+
+### P1 · Customisation workflow
+
+- [x] **Quick creation.** Keep title, form, destination and Create easy to reach. Use small illustrated form choices with a one-line explanation of what each form does. Preserve existing restrictions on changing a collection or volume.
+- [x] **Preview.** Use the selected cabinet finish, real neighbouring books and current word count. Keep the spine at shelf scale while the cover can enlarge. Changing the title, shelf or appearance must update the preview without moving focus or changing the live shelf.
+- [x] **Presets.** Render the four designs using the current title. Mark the matching preset with a check and show Custom after a manual change. Returning to matching values should reselect the preset.
+- [x] **Colour.** Label swatches by their effect on the current form. Keep a synchronised picker and editable hex value. Show invalid input beside its field and retain the last valid preview. Offer a readable trim suggestion when two colours blend together.
+- [x] **Decoration.** Show side-by-side style samples and named symbol and element choices. Support keyboard navigation, visible selection and a clear None choice where applicable. Every enabled choice must visibly change the sample.
+- [x] **Size.** Compare the four heights on a shared baseline. Explain automatic growth and show the calculated width. Offer a slider and precise numeric input for 16–80 px. Switching back from automatic should restore the last manual width.
+- [x] **Description.** Put the description with the book details and preview its appearance in the shelf information card. Omit the empty row. Handle long descriptions without pushing Save off screen.
+- [x] **Compare and revert.** Let the writer switch between the original and proposed appearance. Provide reset by section and restore all appearance settings. Neither action should erase a newly typed title or description.
+- [x] **Feedback.** Distinguish focused, selected, disabled, saving and failed states with text or shape as well as colour. Prevent duplicate saves. On failure keep the draft, identify the issue and make retry available.
+
+### P1 · Collections and volumes
+
+- [x] **Edit scope.** In [the collection view](../src/ui/CollectionRoom.tsx), label which choices affect the shared bands, which seed future volumes and which belong to one volume. Preview a collection edit on its actual members. Keep existing individual designs intact.
+- [x] **Numbering.** Reserve a clear position for the volume number. Check 1, 10 and 100 on mixed-height spines. Keep the number attached to the correct book through reordering, dragging and reopening.
+- [x] **Volume grid.** Align covers and captions in the [collection example](living-library-142/collection.png). Reserve space for the menu, wrap long titles, and keep the number and full title accessible on narrow screens.
+- [x] **Consistency.** Compare the same volume in the dialog, shelf, drag image, grid and [reader](../src/ui/BookReader.tsx). Resolve series colours and number once for all five views.
+
+### P2 · Reading, writing and finding a book
+
+- [ ] **Paper.** Balance the page margins, gutter shadow and ink in day and night modes. Check the caret, selection, placeholder, links, custom ink and highlights on both backgrounds. Preserve authored colours in the document.
+- [ ] **Type hierarchy.** Align the page title, toolbar and body. Give headings, lists, quotes, dividers and images consistent spacing. Check long headings, consecutive lists and images wider than the page at maximum text size.
+- [ ] **Reading settings.** Replace the [single sample](../src/ui/ReadingSettings.tsx) with a heading and two paragraphs. Preview line spacing and text size directly. Indicate page width with a scaled page outline when the dialog is too narrow to show the difference. Keep these preferences separate from book designs.
+- [ ] **Formatting tools.** Make active formatting, undo availability and current ink and highlight colours visible. Keep the selection menu clear of the selected words and the phone keyboard. Test the same action in both toolbars.
+- [ ] **Contents.** Use the book cover as an anchor. Make the current page easy to find, keep nested entries legible and separate related entries from the contents. Test an empty book, deep nesting and long page titles.
+- [ ] **Shelf information.** Put the full title first in the [shelf card](../src/ui/ShelfSpace.tsx), followed by description and quieter statistics. Keep the card inside the window. Make the same identifying information available through the touch menu.
+- [ ] **Search and recent reading.** Try a small binding mark beside the book name in [search results](../src/ui/LibrarySearch.tsx) and recent entries. Check that same-title books remain distinguishable by shelf and collection, even without colour.
+- [ ] **Interaction states.** Review hover, keyboard focus, opening, dragging, valid and invalid drop locations, cancellation and return to shelf. Maintain a visible outline against every cabinet and a stationary cue with reduced motion enabled.
+
+### P3 · Further customisation to prototype
+
+- [ ] **Reuse a design.** Try copying a binding from another book and saving a named personal preset. Preview the result before applying it. Reuse the same appearance operation as the four built-in presets.
+- [ ] **Materials and finishes.** Compare cloth, leather and vellum with matte ink and metallic stamping. Keep only treatments that remain distinguishable at actual shelf size.
+- [ ] **Cover layouts.** Try a centred seal, a title-led cover and a framed illustration. Explore independent title typefaces, border styles and emblem placement with long-title safeguards.
+- [ ] **Personal artwork.** Prototype cropping, repositioning, removal and a missing-image fallback. Preserve the spine design and readable title. Decide how to store and sync artwork before enabling saves.
+- [ ] **Compatibility.** For designs that need new data, define defaults for old books, inspect [Windows validation](../src-tauri/src/furniture.rs) and browser validation, and add common load, save and sync cases before rollout. Keep the earlier work on the current format.
+
+## Release checks
+
+1. **Visual review.** Compare all four cabinet finishes, all heights, 16, 32 and 80 px widths, custom light, mid-tone and dark colours, and long English and Russian titles. Check for overlapping trim and cut-off letters. Toggle titles and symbols on and off on the same spine and cover. The texture must remain continuous with no flat patches or rectangular edges. Verify at least 4.5:1 title contrast against the rendered texture, including highlights and shadows.
+2. **Usability.** Create a default book, apply a preset, change one detail, restore, save and find it again. Repeat with keyboard, pointer and touch. Check visible focus, named choices, reduced motion, a 390 px phone and a 540 px tall window.
+3. **Consistency.** Extend the [library](../tests/web/living-library.spec.ts), [layout](../tests/web/library-layout.spec.ts) and [mobile](../tests/web/mobile.spec.ts) tests. Compare preview and saved appearance after reopening. Check dragging a set, opening a volume and returning to the shelf.
+4. **Storage.** Run common browser and Windows cases for changed, unchanged, cancelled and failed saves. Verify no write on cancel or unchanged input, a recoverable draft after failure, and intact text and placement after restart. Review WebView2 at 100%, 125% and 150% scaling.

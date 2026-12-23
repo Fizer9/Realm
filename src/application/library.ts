@@ -1,6 +1,7 @@
 import {groups, rank, readingTarget, restoredPlacement, trashPlacement, type Catalog, type Entry} from '../domain/catalog'
 import {ordered, type Item, type Kind, type Place} from '../domain/collection'
 import {libraryState} from './libraryState'
+import {unchangedBook} from '../domain/appearance'
 import type {CollectionRepository, Draft, LibraryRepository, PageRepository} from './ports'
 
 export type Change = {title:string; place:Place; remove?:boolean}
@@ -27,6 +28,7 @@ export function collectionActions(repo:CollectionRepository, nextId:()=>string) 
       if (!item) {
         place.order = rank(data, kind, place.parent, undefined, '', nextId())
       }
+      if (item && kind==='book' && unchangedBook(item,title,place)) return item
       if (item) return repo.put({kind, id:item.id, etag:item.etag, title, place})
       const saved = await repo.put({kind, title, place, createId:ids[0]})
       if (kind === 'case') {

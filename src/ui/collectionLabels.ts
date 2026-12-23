@@ -4,7 +4,7 @@ import type * as options from '../domain/collection'
 
 export const forms:Record<typeof options.forms[number],string>={scroll:'Свиток',book:'Книга',grimoire:'Гримуар',volumes:'Собрание томов',volume:'Том'}
 export const heights:Record<typeof options.heights[number],number>={pocket:76,normal:98,large:115,tall:132}
-export const heightNames:Record<typeof options.heights[number],string>={pocket:'Карманная',normal:'Обычная',large:'Большая',tall:'Высокий гримуар'}
+export const heightNames:Record<typeof options.heights[number],string>={pocket:'Карманная',normal:'Обычная',large:'Большая',tall:'Высокая'}
 export const sizes:Record<typeof options.sizes[number],string>={compact:'Компактный',regular:'Обычный',large:'Большой'}
 export const materials:Record<typeof options.materials[number],string>={walnut:'Орех',ebony:'Тёмное дерево',birch:'Светлое дерево',astral:'Астральный'}
 export const elements:Record<typeof options.elements[number],string>={astral:'Астральная',fire:'Огненная',nature:'Природная',ice:'Ледяная',none:'Без стихии'}

@@ -12,7 +12,7 @@ import {escapeLayers,useEscape} from '../navigation/useSpaces'
 import {useReducedMotion} from '../system/useReducedMotion'
 import {defaults,ordered,width,type Item,type Kind} from '../domain/collection'
 import {forms,shelfLabel,pageLabels} from './collectionLabels'
-import {Binding,Crest} from './Binding'
+import {BookBinding,Crest} from './Binding'
 import {ObjectMenu,ObjectDialog,type Submission,type DialogAnchor,type DialogState} from './LibraryDialog'
 import {useCollectionDrag,zone,type Subject,type Target} from './useCollectionDrag'
 
@@ -106,7 +106,7 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
     {undo&&<div className="move-notice" role="status">Перемещено · {label(undo.subject)} <button onClick={()=>void revert()}>Отменить</button></div>}
     {collection&&<><header className="collection-tools"><button onClick={()=>setGroupId('')}>← К шкафам</button><h3>{collection.title}</h3><button onClick={()=>add('book',collection.id,true)}>＋ Том</button>{more({kind:'book',item:collection})}</header>
       <div className="volume-room">{collection.place.appearance?.description&&<p>{collection.place.appearance.description}</p>}<div className="volume-grid">{ordered(data.books,collection.id).map(v=><article key={v.id} style={{borderColor:collection.place.appearance?.trim}}>
-        <button className="volume-cover" data-id={v.id} onClick={()=>void select(v.id)} onContextMenu={e=>contextMenu({kind:'book',item:v},e)}><Binding a={v.place.appearance??defaults} collection={collection.place.appearance} title={v.title} cover/><small>Том {v.place.volumeNumber}</small><strong>{v.title}</strong></button>{more({kind:'book',item:v})}</article>)}</div></div></>}
+        <button className="volume-cover" data-id={v.id} onClick={()=>void select(v.id)} onContextMenu={e=>contextMenu({kind:'book',item:v},e)}><BookBinding book={v} series={collection.place.appearance} cover/><small>Том {v.place.volumeNumber}</small><strong>{v.title}</strong></button>{more({kind:'book',item:v})}</article>)}</div></div></>}
     {!collection&&!rankedCases.length&&<div className="empty-room"><div><Crest/><h3>Ваш первый книжный шкаф</h3><p>Дайте ему имя, затем поставьте на полку первую книгу.</p>{!desktop()&&<p className="local-note">Книги хранятся в этом браузере. Очистка данных сайта удалит местную копию.</p>}<button className="primary" onClick={()=>add('case',null)}>Создать шкаф</button></div></div>}
     {!collection&&<div className="case-gallery" ref={gallery}>
       <div className="gallery-architecture" aria-hidden="true" ref={backdrop}>
@@ -142,7 +142,7 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
                   animate={{width:volumes.length?volumes.reduce((w,v)=>w+width(v.place.appearance??a,stats.get(v.id)?.words??0)+2,0):width(a,stat.words),y:opening===b.id&&!reduced?-6:0,scale:opening===b.id&&!reduced?1.045:1,opacity:drag?.item.id===b.id ? 0.45 : 1}} transition={{duration:reduced?0:.14}}
                   {...dragHandle({kind:'book',item:b})}
                   onContextMenu={e=>contextMenu({kind:'book',item:b},e)}
-                  onClick={e=>{if(!e.detail||!suppressClick.current)void select(b.id)}}>{volumes.length?volumes.map(v=><Binding key={v.id} a={v.place.appearance??a} collection={a} title={v.place.volumeNumber+' · '+v.title} words={stats.get(v.id)?.words}/>):<Binding a={a} title={b.title} words={stat.words}/>}</motion.button>
+                  onClick={e=>{if(!e.detail||!suppressClick.current)void select(b.id)}}>{volumes.length?volumes.map(v=><BookBinding key={v.id} book={v} series={a} words={stats.get(v.id)?.words}/>):<BookBinding book={b} words={stat.words}/>}</motion.button>
               </motion.div>})}
               {drag?.kind==='book'&&target?.parent===s.id&&!target.before&&<span className="drop-end" style={{width:(drag.spineWidth??width(drag.item.place.appearance??defaults,stats.get(drag.item.id)?.words??0))}}/>}
             </ShelfSpace></div>
@@ -159,14 +159,14 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
     </div>}
     {!!stranded.length&&<aside><h3>Книги без доступной полки</h3>{stranded.map(b=><button key={b.id} onClick={()=>action({kind:'book',item:b},'move')}>{b.title} · Переместить</button>)}</aside>}
     <SpineCard ref={spineHints} hidden={!active||!!(collection||drag||menu||dialog||opening)}/>
-    {drag&&createPortal(<div className="drag-ghost" data-invalid={target===null?'':undefined} data-touch={drag.touchBook} aria-hidden="true" style={drag.touchBook?{left:point.x,top:point.y}:{left:point.x+10,top:point.y-30}}>{drag.kind==='book'?(drag.item.place.appearance?.form==='volumes'?ordered(data.books,drag.item.id):[drag.item]).map(v=><Binding key={v.id} a={v.place.appearance??defaults} title={v.title} words={stats.get(v.id)?.words}/>):drag.item.title}</div>,document.body)}
+    {drag&&createPortal(<div className="drag-ghost" data-invalid={target===null?'':undefined} data-touch={drag.touchBook} aria-hidden="true" style={drag.touchBook?{left:point.x,top:point.y}:{left:point.x+10,top:point.y-30}}>{drag.kind==='book'?(drag.item.place.appearance?.form==='volumes'?ordered(data.books,drag.item.id):[drag.item]).map(v=><BookBinding key={v.id} book={v} series={v===drag.item?undefined:drag.item.place.appearance} words={stats.get(v.id)?.words}/>):drag.item.title}</div>,document.body)}
     {menuState&&<ObjectMenu subject={menuState.subject} anchor={menuState.anchor}
       label={label(menuState.subject)} close={()=>setMenu(null)}
       open={()=>{void select(menuState.subject.item.id);setMenu(null)}}
       addShelf={()=>add('shelf',menuState.subject.item.id)}
       edit={mode=>action(menuState.subject,mode)}
       discard={()=>{setMenu(null);setUndo(null);removeBook(menuState.subject.item)}}/>}
-    {dialog&&<ObjectDialog key={[dialog.kind,dialog.item?.id,dialog.mode].join('/')} data={data} dialog={dialog} words={stats.get(dialog.item?.id??'')?.words??0} close={()=>setDialog(null)} commit={commit}/>}
+    {dialog&&<ObjectDialog key={[dialog.kind,dialog.item?.id,dialog.mode].join('/')} data={data} dialog={dialog} stats={stats} close={()=>setDialog(null)} commit={commit}/>}
   </section>
 }
 

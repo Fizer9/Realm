@@ -7,6 +7,7 @@ import {
   togglePageLink, visibleCatalog, readingTarget, restoreOptions, type Catalog, type Meta
 } from '../../src/domain/catalog'
 import {defaults, type Item} from '../../src/domain/collection'
+import {finishBook,matchingPreset,presets} from '../../src/domain/appearance'
 
 const book:Item = {id:'book', title:'Book', place:{parent:'shelf',order:'8',appearance:defaults}, revision:1, etag:'v1'}
 function page(id:string, grimoireId='book'):Meta {
@@ -29,6 +30,30 @@ function fixture() {
   const actions = collectionActions(repo, () => (++counter).toString(16).padStart(32,'0'))
   return {data, repo, actions}
 }
+
+test.each(presets)('applying %s changes only the finish',id=>{
+  const before={...defaults,form:'volume' as const,description:'Example',manualWidth:72}
+  const next=finishBook(before,id)
+  expect(matchingPreset(next)).toBe(id)
+  expect(matchingPreset({...next,symbol:''})).toBeUndefined()
+  expect(next).toMatchObject({form:'volume',description:'Example',manualWidth:72,height:before.height,thickness:before.thickness})
+  expect(before.binding).toBe(defaults.binding)
+})
+
+test('unchanged appearance skips storage, failed edits can retry against the original version',async()=>{
+  const {data,repo,actions}=fixture()
+  const save=(appearance=defaults)=>actions.commit(data,'book',book,{title:book.title,place:{...book.place,appearance}},[])
+  await save({...defaults})
+  expect(repo.put).not.toHaveBeenCalled()
+  const changed=finishBook(defaults,'ember')
+  repo.put.mockRejectedValueOnce(Error('busy'))
+  await expect(save(changed)).rejects.toThrow('busy')
+  expect(book.place.appearance).toEqual(defaults)
+  await save(changed)
+  expect(repo.put).toHaveBeenCalledTimes(2)
+  expect(repo.put.mock.calls[0]).toEqual(repo.put.mock.calls[1])
+  expect(repo.put.mock.calls[1][0]).toMatchObject({id:book.id,etag:book.etag,place:{appearance:changed}})
+})
 
 test.each(contract)('page contract for $target', ({target, parent, link}) => {
   const {data} = fixture()

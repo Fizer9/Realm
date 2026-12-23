@@ -2,6 +2,8 @@ import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef
 import {usePageDraft} from './usePageDraft'
 import {VersionHistory} from './VersionHistory'
 import './living-library.css'
+import './binding.css'
+import './book-design.css'
 import {useLibraryHistory} from '../navigation/useLibraryHistory'
 import {CollectionRoom} from './CollectionRoom'
 import {LibraryDialog} from './LibraryDialog'
@@ -15,7 +17,7 @@ import { AstralLink } from './AstralLink'
 import { escapeLayers,useEscape } from '../navigation/useSpaces'
 import {useLibrary,useLibraryState,problem} from './library'
 import {desktop} from '../system/windows'
-import {pagesOf,restoreOptions,type Entry,type Meta} from '../domain/catalog'
+import {bookLocation,pagesOf,restoreOptions,type Entry,type Meta} from '../domain/catalog'
 import {useLibrarySync} from './useLibrarySync'
 
 const narrowReader=window.matchMedia('(max-width: 900px)')
@@ -202,7 +204,7 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
       {focusMode?<button className="end-focus" onClick={()=>setFocusMode(false)}>Выйти</button>:<h3 title={selected.title}>{selected.title}</h3>}<small role="status" title={note.text} data-tone={note.tone||undefined}>{note.tone&&<i className="status-dot" aria-hidden="true"/>}{note.tone==='saved'&&<span aria-hidden="true">✓ </span>}{narrow&&note.tone==='saved'?'Сохранено':note.text}</small>
       <button ref={tocToggle} aria-label="Содержание" title="Содержание" aria-pressed={showToc} onClick={()=>setToc(!toc)}><Icon name="contents"/></button>
       <button title={labels.actions} aria-label={labels.actions} onClick={()=>setTools(true)}><Icon name="more"/></button></header>
-      <BookReader selected={selected} pages={pages} draft={draft} busy={busy} showToc={showToc}
+      <BookReader selected={selected} series={catalog?bookLocation(catalog,selected).group?.place.appearance:undefined} pages={pages} draft={draft} busy={busy} showToc={showToc}
         open={id=>void work(()=>reload(book,id))} create={newPage} links={()=>setAction('links')}
         onPaperClick={()=>{if(narrow&&toc)setToc(false)}}/>
     </div>}
