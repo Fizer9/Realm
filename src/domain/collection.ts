@@ -5,8 +5,23 @@ export const materials = ['walnut', 'ebony', 'birch', 'astral'] as const
 export const elements = ['astral', 'fire', 'nature', 'ice', 'none'] as const
 export const styles = ['bands', 'filigree', 'plain'] as const
 
+export const bindingMaterials=['leather','cloth','vellum','suede','lacquer'] as const
+export const decorationFinishes=['classic','ink','gold','silver','bronze','copper'] as const
+export const reliefs=['raised','flat','pressed'] as const
+export const visibility=['auto','show','hide'] as const
+export type Treatment={
+  material:typeof bindingMaterials[number]
+  finish:typeof decorationFinishes[number]
+  relief:typeof reliefs[number]
+  strength:number
+  wear:number
+  corners:typeof visibility[number]
+  frame:typeof visibility[number]
+  bands:typeof visibility[number]
+}
+
 export type Kind='case'|'shelf'|'book'
-export type Appearance={form:typeof forms[number];height:typeof heights[number];thickness:'auto'|'manual';manualWidth:number;binding:string;trim:string;style:typeof styles[number];symbol:string;element:typeof elements[number];description:string}
+export type Appearance={treatment?:Treatment;form:typeof forms[number];height:typeof heights[number];thickness:'auto'|'manual';manualWidth:number;binding:string;trim:string;style:typeof styles[number];symbol:string;element:typeof elements[number];description:string}
 export type Place={trashedPages?:Record<string,number>;parent:string|null;order:string;theme?:typeof materials[number];size?:typeof sizes[number];volumeNumber?:number;appearance?:Appearance}
 export type Item={id:string;title:string;etag:string;revision:number;place:Place;createdAt?:string;updatedAt?:string;tags?:string[];parentId?:string;links?:string[]}
 export const defaults:Appearance={form:'grimoire',height:'normal',thickness:'auto',manualWidth:38,binding:'#315b62',trim:'#dfc588',style:'bands',symbol:'✧',element:'astral',description:''}

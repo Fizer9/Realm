@@ -111,7 +111,7 @@ Enter should still start a paragraph, Shift+Enter should still insert a line bre
 - [x] **Element accents.** Give astral, fire, nature and ice distinct shapes as well as colours. With the symbol turned off, place the accent on a band, edge or tie. With both options off, leave the surface clear.
 - [x] **Front cover.** Reserve separate space for the hinge, title, emblem, frame and page edges. Give short titles breathing room and long titles extra lines. Compare the reader thumbnail, volume cover and enlarged preview for matching proportions.
 - [x] **Scroll.** Replace the rectangular front-cover treatment with rolled ends, a parchment face and a tie. Show what each colour changes. Check that the shortest scroll still has a readable title.
-- [x] **Touch sizing.** The old [mobile styles](../src/ui/living-library.css) widened a single binding to at least 40 px. Preserve the chosen visual width inside a touch target of at least 44 px. Test adjacent 16 px books for accidental opens, overlaps and excessive gaps.
+- [x] **Touch sizing.** Match each touch target to its binding so adjacent books sit flush. Check widths from 16 to 80 px, automatic growth, and collections of mixed-width volumes.
 
 ### P1 · Customisation workflow
 
@@ -144,10 +144,15 @@ Enter should still start a paragraph, Shift+Enter should still insert a line bre
 - [x] **Interaction states.** Review hover, keyboard focus, opening, dragging, valid and invalid drop locations, cancellation and return to shelf. Maintain a visible outline against every cabinet and a stationary cue with reduced motion enabled.
 - [x] **Accessibility and regression tests.** Verify keyboard and touch access to the same book details, search with identical titles, visible focus and recovery after cancelling a move. Check 390 px phone layouts and 540 px tall windows.
 
-### P3 · Further customisation to prototype
+### P3-A · Reusable designs, materials and finishes
 
-- [ ] **Reuse a design.** Try copying a binding from another book and saving a named personal preset. Preview the result before applying it. Reuse the same appearance operation as the four built-in presets.
-- [ ] **Materials and finishes.** Compare cloth, leather and vellum with matte ink and metallic stamping. Keep only treatments that remain distinguishable at actual shelf size.
+- [x] **P3.1 · Personal presets.** In the book editor, open [«Мои стили»](book-appearance/personal-styles.png) to save, rename, duplicate or delete a named style. Choose «Из другой книги» to copy a binding. Preview the result and use «Сравнить» before saving the book. The title, description, form, dimensions and volume number belong to the destination book.
+- [x] **P3.2 · Materials.** Open «Переплёт и размеры» to preview a [cover and spine](book-appearance/materials.png). The [shelf comparison](book-appearance/materials-shelf.png) shows leather, cloth, vellum, suede and lacquer from left to right, all in the same blue. Scrolls keep their rolled parchment and coloured tie.
+- [x] **P3.3 · Finishes.** Choose classic decoration, matte ink or gold, silver, bronze or copper foil. Adjust letter relief, decoration intensity, wear, corners, frame and bands. A collection controls the shared bands on its volumes. The [phone editor](book-appearance/materials-phone.png) keeps the preview above the controls.
+
+Named presets are saved on the device independently of book edits. Each saved book carries its own design through sync. Deleting a preset leaves existing books intact. Older books use the classic leather appearance when the optional treatment is absent. Update Windows clients before syncing books with new treatments because older Windows versions reject unfamiliar fields. The [shared test cases](../tests/binding-contract.json) cover browser and Windows validation.
+
+### P3 · Further customisation to prototype
 - [ ] **Cover layouts.** Try a centred seal, a title-led cover and a framed illustration. Explore independent title typefaces, border styles and emblem placement with long-title safeguards.
 - [ ] **Personal artwork.** Prototype cropping, repositioning, removal and a missing-image fallback. Preserve the spine design and readable title. Decide how to store and sync artwork before enabling saves.
 - [ ] **Compatibility.** For designs that need new data, define defaults for old books, inspect [Windows validation](../src-tauri/src/furniture.rs) and browser validation, and add common load, save and sync cases before rollout. Keep the earlier work on the current format.

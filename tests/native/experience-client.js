@@ -18,6 +18,7 @@
       const volumes=existing.books.filter(b=>b.place.parent===group.id).sort((a,b)=>a.place.order.localeCompare(b.place.order))
       if(volumes.map(v=>v.place.volumeNumber).join()!=='1,2,3')throw Error('Порядок томов после перезапуска')
       ;(await wait(()=>visible('[data-space-link=library]')[0],'зал')).click()
+      await wait(()=>visible('.shelf-book .binding[data-material=cloth][data-finish=copper]')[0],'отделка после перезапуска')
       await button(group.title);await wait(()=>visible('.volume-cover')[1],'список томов');visible('.volume-cover')[1].click()
       await wait(()=>visible('.manuscript')[0]?.textContent.includes('двойную звезду'),'текст после перезапуска')
       console.warn('REALM_SCREEN_DONE');return
@@ -56,7 +57,19 @@
       await wait(()=>visible('.app[data-space='+key+']')[0],key)
     }
     await navigate('library')
-    await wait(()=>visible('.shelf-book').length===rows.length,'шкафы');await shot('library')
+    await wait(()=>visible('.shelf-book').length===rows.length,'шкафы')
+    const sample=visible('.shelf-book').find(b=>b.getAttribute('aria-label')==='Лесные воды')
+    sample.dispatchEvent(new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true}))
+    await button('Оформление книги')
+    for(const choice of ['cloth','copper']){
+      const radio=await wait(()=>visible('dialog input[value="'+choice+'"]')[0],choice)
+      radio.click()
+      await wait(()=>radio.checked,choice)
+    }
+    await wait(()=>visible('.design-front .binding[data-material=cloth][data-finish=copper]')[0],'образец отделки')
+    await button('Сохранить')
+    await wait(()=>visible('.shelf-book .binding[data-material=cloth][data-finish=copper]')[0],'сохранённая отделка')
+    await shot('library')
     const spine=visible('.shelf-book').find(b=>b.getAttribute('aria-label')==='Атлас звёздного неба')
     spine.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,pointerType:'mouse'}))
     await wait(()=>visible('.spine-card .binding.cover.volumes')[0]&&visible('.spine-card')[0].innerText.includes('Томов: 3'),'переплёт собрания')
@@ -97,7 +110,8 @@
     delete group.setPointerCapture
     await wait(()=>visible('[data-size=compact] .shelf-book').some(b=>b.getAttribute('aria-label')==='Атлас звёздного неба'),'перенос группы')
     await button('Атлас звёздного неба');await wait(()=>visible('.volume-cover').length===3,'тома')
-    visible('.volume-cover')[1].click();await wait(()=>visible('.manuscript')[0]?.textContent.includes('двойную звезду'),'страница тома');await navigate('hall')
+    visible('.volume-cover')[1].click();await wait(()=>visible('.manuscript')[0]?.textContent.includes('двойную звезду'),'страница тома')
+    await button('Действия страницы');await button('Выйти из режима письма');await navigate('hall')
     await wait(()=>visible('.resume-reading .cover.series')[0],'обложка недавнего тома')
     await navigate('forge');await navigate('library')
     await wait(()=>visible('.manuscript')[0]?.textContent.includes('двойную звезду'),'возврат в том')

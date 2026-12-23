@@ -20,7 +20,7 @@ async function cabinet(page:Page,title:string,material='walnut'){
 }
 test('коллекция, перенос мышью, переплёт, поиск и возвращение к полке',async({page})=>{
   test.setTimeout(120000);page.setDefaultTimeout(8000)
-  await page.goto('/');await page.getByRole('navigation').getByText('Библиотека').click()
+  await page.goto('/');await page.getByRole('navigation').getByRole('button',{name:'Книги'}).click()
   await page.setViewportSize({width:1280,height:800})
   await cabinet(page,'Звёздный атлас','astral');await cabinet(page,'Сад наблюдений')
   const rows=[
@@ -39,7 +39,7 @@ test('коллекция, перенос мышью, переплёт, поис�
     expect(chosen).toBe(await page.locator('.wood-shelf').nth(Number(shelf)).getAttribute('data-before'))
     await dlg.locator('summary').click()
     await dlg.locator('.heights input[value="'+height+'"]').check();await dlg.getByLabel('Толщина').selectOption('manual')
-    await dlg.locator('input[type=range]').fill(w);await dlg.getByLabel(form==='scroll'?'Лента':'Переплёт',{exact:true}).fill(binding)
+    await dlg.getByRole('slider',{name:'Ширина',exact:true}).fill(w);await dlg.getByLabel(form==='scroll'?'Лента':'Переплёт',{exact:true}).fill(binding)
     await dlg.getByLabel('Сразу открыть').uncheck()
     await dlg.getByRole('button',{name:'Создать',exact:true}).click();await expect(dlg).toHaveCount(0)
   }
@@ -102,7 +102,7 @@ for(const count of [10,100,500]){
         return {bound:false,conflicts:[]}
       }}})
     },{count,appearance:{...defaults,thickness:'manual',manualWidth:64}})
-    await page.goto('/');await page.getByRole('navigation').getByText('Библиотека').click()
+    await page.goto('/');await page.getByRole('navigation').getByRole('button',{name:'Книги'}).click()
     await expect(page.locator('.shelf-book')).toHaveCount(count)
     await page.waitForFunction(()=>performance.getEntriesByName('collection-painted').length>0)
     const ms=await page.evaluate(()=>performance.getEntriesByName('collection-painted')[0].startTime-performance.getEntriesByName('catalog-ready').at(-1)!.startTime)

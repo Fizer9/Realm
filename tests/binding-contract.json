@@ -1,0 +1,4 @@
+{
+  "valid": {"material":"cloth","finish":"copper","relief":"pressed","strength":75,"wear":35,"corners":"show","frame":"hide","bands":"auto"},
+  "invalid": [{"material":"stone"},{"finish":"paint"},{"relief":"puffy"},{"strength":101},{"wear":-1},{"wear":12.5},{"corners":true},{"frame":"unknown"},{"bands":null},{"extra":1}]
+}

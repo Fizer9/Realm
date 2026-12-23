@@ -11,8 +11,8 @@
 .top{display:flex;align-items:center;gap:13px;padding:clamp(14px,3vh,32px) 5vw}
 .crest{width:37px;height:42px;color:var(--accent)}
 .brand{font:23px Georgia,serif;letter-spacing:.19em;text-transform:uppercase}
-.hall-controls{margin-left:auto;display:flex;gap:10px}
-.hall-controls button{
+.hall-controls{
+  margin-left:auto;
   display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;
   background:#13102680;border-color:var(--rim);color:#fff3da
 }
@@ -59,7 +59,7 @@
   .app[data-paused=false] .resume-reading:hover .mini-cover{transform:rotateY(-25deg) rotateZ(-3deg)}
   .app[data-paused=false] .resume-reading:hover .icon{transform:translateX(4px)}
   .app[data-paused=false] .resume-reading:hover::after{transform:translateX(100%);transition:transform .8s}
-  .app[data-paused=false] .hall-controls button:hover .icon{transform:translateY(-3px)}
+  .app[data-paused=false] .hall-controls:hover .icon{transform:translateY(-3px)}
 }
 .resume-reading small{font-size:10px;letter-spacing:.14em}
 .resume-reading strong{display:block;font:21px/1.25 Georgia,serif;margin-block:5px}
@@ -70,28 +70,25 @@
 .mini-cover{--mini-width:62px;display:flex;flex:none}
 .mini-cover .binding.cover{--cover-width:var(--mini-width)}
 .dock{
-  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:7px;
-  justify-self:center;width:min(96%,clamp(640px,52vw,850px));border-radius:24px;
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:4px;
+  justify-self:center;width:min(96%,370px);border-radius:17px;
   margin-bottom:calc(clamp(10px,2vh,26px) + env(safe-area-inset-bottom))
 }
 .dock-indicator{
   position:absolute;grid-column:1/2;grid-row:1/2;inset:0;pointer-events:none;
-  border-radius:17px;border:1px solid #f9daa43b;background:linear-gradient(#f5d49a24,#f5d49a10)
+  border-radius:12px;border:1px solid #f9daa43b;background:linear-gradient(#f5d49a24,#f5d49a10)
 }
 .app[data-paused=false] .dock-indicator{transition:transform .55s cubic-bezier(.2,.85,.2,1)}
 .dock button{
-  position:relative;
-  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;
-  padding:9px 0;background:transparent;color:var(--ink-dim);border:1px solid transparent;
-  font:500 13px/1.4 var(--ui);border-radius:17px
+  position:relative;display:grid;place-items:center;min-height:44px;padding:0;
+  background:transparent;color:var(--ink-dim);border:1px solid transparent;border-radius:12px
 }
 .dock .icon{width:24px;height:24px;transition:translate .18s}
 .dock button:enabled:hover{background:var(--hover);color:var(--ink);border-color:transparent}
 .app[data-paused=false] .dock button:hover .icon{translate:0 -2px}
 .dock button[aria-current=page]{color:var(--accent)}
 .app[data-space=library]{background:var(--bg)}
-.app:not([data-space=hall]) .dock{padding:5px;margin-bottom:calc(8px + env(safe-area-inset-bottom))}
-.app:not([data-space=hall]) .dock button{padding:6px 0}
+.app:not([data-space=hall]) .dock{margin-bottom:calc(6px + env(safe-area-inset-bottom))}
 .app[data-space=observatory]{--room-light:#426cd1}
 .app[data-space=mastery]{--room-light:#329c82}
 .app[data-space=forge]{--room-light:#c7552b}
@@ -118,8 +115,6 @@
 .study-mark{display:block;line-height:1}
 .unsaved-return,.escape-hint,.update-notice{bottom:calc(96px + env(safe-area-inset-bottom));border-radius:14px;box-shadow:var(--shadow)}
 @media(max-width:900px){
-  .dock{padding:5px}
-  .dock button{font-size:clamp(10px,2.7vw,12px);min-height:52px}
   .dock .icon{width:21px;height:21px}
   .scene-title{margin-left:5vw}
   .resume-reading{gap:10px;padding:11px}
@@ -137,14 +132,10 @@
   .resume-reading{margin:2.2vh auto 0}
 }
 @media(max-width:660px){
-  .hall-controls{gap:6px}
-  .hall-controls button{width:40px;height:40px}
-  .dock-indicator{border-radius:12px}
+  .hall-controls{width:40px;height:40px}
   .top{gap:8px;padding-block:14px}
   .brand{font-size:18px}
   .crest{width:30px;height:34px}
-  .dock,.app:not([data-space=hall]) .dock{border-radius:17px;padding:4px}
-  .dock button{border-radius:12px;padding:5px 0}
   .resume-reading small{font-size:9px}
   .workspace:not(.workspace-inline) .workspace-head{padding-bottom:4px}
   .study label{font-size:20px}
@@ -154,7 +145,6 @@
   .top{padding-block:6px}
   .crest{width:27px;height:31px}
   .dock,.app:not([data-space=hall]) .dock{padding:3px;margin-bottom:calc(4px + env(safe-area-inset-bottom))}
-  .dock button{padding:3px 0}
   .scene-title{padding:0 0 8px}
   .scene-title h1{font-size:min(8vw,10vh)}
   .resume-reading{margin-top:12px;padding:8px}
@@ -165,7 +155,4 @@
   .scene-title h1{font-size:min(8vw,10vh)}
   .scene-title>span{font-size:9px;letter-spacing:.1em}
   .resume-reading .mini-cover{display:none}
-}
-@media(max-height:460px) and (min-width:560px){
-  .dock button,.app:not([data-space=hall]) .dock button{flex-direction:row;min-height:42px;gap:4px}
 }

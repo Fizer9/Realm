@@ -10,16 +10,16 @@ import {Icon} from './Icon'
 import {bookLocation,type Catalog} from '../domain/catalog'
 import {escapeLayers,useEscape} from '../navigation/useSpaces'
 import {useReducedMotion} from '../system/useReducedMotion'
-import {defaults,ordered,width,type Item,type Kind} from '../domain/collection'
+import {defaults,ordered,type Item,type Kind} from '../domain/collection'
 import {BookSummary,bookSummary} from './BookSummary'
 import {shelfLabel} from './collectionLabels'
 import {BookBinding,Crest} from './Binding'
 import {ObjectMenu,ObjectDialog,type Submission,type DialogAnchor,type DialogState} from './LibraryDialog'
 import {useCollectionDrag,zone,type Subject,type Target} from './useCollectionDrag'
 
-export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,onLink,linkLabel,onTrash,active,onError}:{groupId:string;setGroupId:(id:string)=>void;removeBook:(item:Item)=>void;data:Catalog;refresh:()=>Promise<Catalog>;open:(book:string,page?:string,fresh?:boolean)=>Promise<void>;onLink:()=>void;linkLabel:string;onTrash:()=>void;active:boolean;onError:(message:string)=>void}){
+export function CollectionRoom({dialog,setDialog,groupId,setGroupId,removeBook,data,refresh,open,onLink,linkLabel,onTrash,active,onError}:{dialog:DialogState|null;setDialog:(dialog:DialogState|null)=>void;groupId:string;setGroupId:(id:string)=>void;removeBook:(item:Item)=>void;data:Catalog;refresh:()=>Promise<Catalog>;open:(book:string,page?:string,fresh?:boolean)=>Promise<void>;onLink:()=>void;linkLabel:string;onTrash:()=>void;active:boolean;onError:(message:string)=>void}){
   const library=useLibrary()
-  const [dialog,setDialog]=useState<DialogState|null>(null),[menuState,setMenu]=useState<{subject:Subject;anchor:DialogAnchor}|null>(null)
+  const [menuState,setMenu]=useState<{subject:Subject;anchor:DialogAnchor}|null>(null)
   const menu=menuState?.subject
   const collection=data.books.find(b=>b.id===groupId&&b.place.appearance?.form==='volumes')
   const [undo,setUndo]=useState<{subject:Subject;before:Item['place'];etag:string}|null>(null)
@@ -33,8 +33,8 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
   const createIds=useRef<string[]>([])
   function add(kind:Kind,parent:string|null,volume=false){createIds.current=library.creationIds();setMenu(null);setDialog({kind,parent,volume})}
   function action(s:Subject,mode?:DialogState['mode']){setMenu(null);setDialog({...s,parent:s.item.place.parent,mode})}
-  const {drag,target,point,dragHandle,suppressClick,holdingBook}=useCollectionDrag(gallery,active&&!collection,lock,(subject,target)=>{void move(subject,target).catch(e=>onError(problem(e)))},contextMenu)
-  const insertWidth=drag?.kind==='book'?drag.spineWidth??width(drag.item.place.appearance??defaults,stats.get(drag.item.id)?.words??0):0
+  const {drag,target,point,dragHandle,press}=useCollectionDrag(gallery,active&&!collection,lock,(subject,target)=>{void move(subject,target).catch(e=>onError(problem(e)))})
+  const insertWidth=drag?.kind==='book'?drag.spineWidth:0
   useEffect(()=>{
     if(!undo)return
     // The notice leaves on its own; the move itself stays done.
@@ -87,7 +87,6 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
   const label=(s:Subject)=>s.kind==='shelf'?shelfLabel(s.item,data.shelves):s.item.title
   function contextMenu(subject:Subject,e:ReactMouseEvent<HTMLElement>|ReactKeyboardEvent<HTMLElement>){
     e.preventDefault()
-    if(holdingBook())return
     const trigger=e.currentTarget.querySelector<HTMLElement>('.item-more')??e.currentTarget
     const point='clientX' in e&&(e.clientX||e.clientY)?{x:e.clientX,y:e.clientY}:undefined
     setMenu({subject,anchor:{trigger,point}})
@@ -97,7 +96,7 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
     if(active&&collection){setGroupId('');return true}
   },escapeLayers.view)
   const stranded=data.books.filter(b=>b.place.appearance?.form!=='volume'&&!bookLocation(data,b).cabinet)
-  return <section className="collection-room">
+  return <><section className="room-view collection-room" hidden={!active} {...press}>
     {!collection&&<nav onFocus={()=>spineHints.current?.pointer(null)} className="collection-tools" aria-label="Управление библиотекой">
       <LibrarySearch data={data} active={active} select={select}/>
       <button className="link-indicator" title={linkLabel} aria-label="Астральная связь" onClick={onLink}><Icon name="sync"/></button>
@@ -117,7 +116,7 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
       {rankedCases.map((c,ci)=>{
       const shelves=ordered(data.shelves,c.id)
       return <section key={c.id} className="bookcase" aria-labelledby={'library-case-'+c.id} data-size={c.place.size??'regular'} data-theme={c.place.theme} data-target={drag?.kind==='case'&&target?.before===c.id} data-end-target={drag?.kind==='case'&&target?.before===''&&ci===rankedCases.length-1} {...zone('case',null,c.id,rankedCases[ci+1]?.id??'')}>
-        <header className="case-crown" onContextMenu={e=>contextMenu({kind:'case',item:c},e)}><button aria-label={`Переместить шкаф „${c.title}“`} className="drag-grip" tabIndex={-1} {...dragHandle({kind:'case',item:c})} onClick={e=>{if(!e.detail||!suppressClick.current)action({kind:'case',item:c},'move')}}>⠿</button><Crest/><h3 id={'library-case-'+c.id}>{c.title}</h3>{more({kind:'case',item:c})}</header>
+        <header className="case-crown" onContextMenu={e=>contextMenu({kind:'case',item:c},e)}><button aria-label={`Переместить шкаф „${c.title}“`} className="drag-grip" tabIndex={-1} {...dragHandle({kind:'case',item:c})} onClick={()=>action({kind:'case',item:c},'move')}>⠿</button><Crest/><h3 id={'library-case-'+c.id}>{c.title}</h3>{more({kind:'case',item:c})}</header>
         <div className="cabinet-interior" data-end-target={drag?.kind==='shelf'&&target?.parent===c.id&&target.before===''} {...zone('shelf',c.id)}>
         {shelves.map((s,si)=>{const books=booksByShelf.get(s.id)??[], name=shelfLabel(s,data.shelves)
           const subject:Subject={kind:'shelf',item:s}
@@ -129,23 +128,23 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
               const {volumes,words}=info
               const here=target?.parent===s.id&&target.before===b.id&&drag?.kind==='book'
               const hint=(anchor:HTMLButtonElement)=>({anchor,info})
-              return <motion.div className="shelf-slot" data-insert={here} key={b.id} layout={reduced||resizing?false:'position'} transition={{duration:reduced?0:.16}} animate={{paddingLeft:here?insertWidth:0}} {...zone('book',s.id,b.id,books[bi+1]?.id??'')}>
-                <motion.button className="shelf-book" data-opening={opening===b.id} data-id={b.id} aria-label={b.title} aria-description={[info.kind,info.counts,info.description,spineAction,'Удерживайте корешок и отпустите для меню или перетащите книгу.'].filter(Boolean).join('. ')}
+              return <motion.div className="shelf-slot" data-insert={here} key={b.id} layout={reduced||resizing?false:'position'} layoutDependency={bi} transition={{duration:reduced?0:.16}} animate={{paddingLeft:here?insertWidth:0}} {...zone('book',s.id,b.id,books[bi+1]?.id??'')}>
+                <motion.button className="shelf-book" data-opening={opening===b.id} data-id={b.id} aria-label={b.title} aria-description={[info.kind,info.counts,info.description,spineAction,'Удерживайте корешок, чтобы перетащить книгу.'].filter(Boolean).join('. ')}
                   onPointerEnter={e=>{if(e.pointerType!=='touch'){spineHints.current?.pointer(hint(e.currentTarget))}}}
                   onPointerLeave={()=>spineHints.current?.pointer(null)}
                   onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))spineHints.current?.focus(hint(e.currentTarget))}}
                   onBlur={()=>spineHints.current?.focus(null)}
-                  animate={{width:volumes.length?volumes.reduce((w,v)=>w+width(v.place.appearance??a,stats.get(v.id)?.words??0)+2,0):width(a,words),y:opening===b.id&&!reduced?-6:0,scale:opening===b.id&&!reduced?1.045:1,opacity:drag?.item.id===b.id ? 0.45 : 1}} transition={{duration:reduced?0:.14}}
+                  animate={{y:opening===b.id&&!reduced?-6:0,scale:opening===b.id&&!reduced?1.045:1,opacity:drag?.item.id===b.id ? 0.45 : 1}} transition={{duration:reduced?0:.14}}
                   {...dragHandle({kind:'book',item:b})}
                   aria-keyshortcuts="Shift+F10"
                   onKeyDown={e=>{if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')contextMenu({kind:'book',item:b},e)}}
                   onContextMenu={e=>contextMenu({kind:'book',item:b},e)}
-                  onClick={e=>{if(!e.detail||!suppressClick.current)void select(b.id)}}>{volumes.length?volumes.map(v=><BookBinding key={v.id} book={v} series={a} words={stats.get(v.id)?.words}/>):<BookBinding book={b} words={words}/>}</motion.button>
+                  onClick={()=>void select(b.id)}>{volumes.length?volumes.map(v=><BookBinding key={v.id} book={v} series={a} words={stats.get(v.id)?.words}/>):<BookBinding book={b} words={words}/>}</motion.button>
               </motion.div>})}
               {drag?.kind==='book'&&target?.parent===s.id&&!target.before&&<span className="drop-end" style={{width:insertWidth}}/>}
             </ShelfSpace></div>
             <div className="shelf-board" onContextMenu={e=>contextMenu(subject,e)}>
-              <button aria-label={`Переместить полку „${name}“`} className="drag-grip" tabIndex={-1} {...dragHandle(subject)} onClick={e=>{if(!e.detail||!suppressClick.current)action(subject,'move')}}>⠿</button>
+              <button aria-label={`Переместить полку „${name}“`} className="drag-grip" tabIndex={-1} {...dragHandle(subject)} onClick={()=>action(subject,'move')}>⠿</button>
               {s.title&&<span title={s.title}>{s.title}</span>}
               <button className="shelf-name" title={s.title||undefined} aria-label={`Название полки „${name}“`} onClick={()=>action(subject)}/>
               {more(subject)}
@@ -167,7 +166,8 @@ export function CollectionRoom({groupId,setGroupId,removeBook,data,refresh,open,
       addShelf={()=>add('shelf',menuState.subject.item.id)}
       edit={mode=>action(menuState.subject,mode)}
       discard={()=>{setMenu(null);setUndo(null);removeBook(menuState.subject.item)}}/>}
-    {dialog&&<ObjectDialog key={[dialog.kind,dialog.item?.id,dialog.mode].join('/')} data={data} dialog={dialog} stats={stats} close={()=>setDialog(null)} commit={commit}/>}
   </section>
+    {dialog&&<ObjectDialog key={[dialog.kind,dialog.item?.id,dialog.mode].join('/')} data={data} dialog={dialog} stats={stats} close={()=>setDialog(null)} commit={commit}/>}
+  </>
 }
 

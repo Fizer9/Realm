@@ -1,5 +1,5 @@
 export const rooms = {
-  library: { name: 'Великая библиотека', short: 'Библиотека' },
+  library: { name: 'Великая библиотека', short: 'Книги' },
   observatory: { name: 'Астральная обсерватория', short: 'Обсерватория' },
   mastery: { name: 'Чертог мастерства', short: 'Мастерство' },
   forge: { name: 'Кузница созидания', short: 'Кузница' },

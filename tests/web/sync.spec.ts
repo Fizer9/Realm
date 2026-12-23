@@ -108,6 +108,11 @@ test('переход на шифрование, потеря ответа и п�
         await device.locator(selector).first().click()
         const dialog=device.getByRole('dialog')
         await dialog.getByLabel('Название',{exact:true}).fill(title)
+        if(selector==='.place-new'){
+          await dialog.locator('summary').click()
+          await dialog.getByRole('radio',{name:'Замша'}).check()
+          await dialog.getByRole('radio',{name:'Бронза'}).check()
+        }
         await dialog.locator('footer .primary').click()
         await expect(dialog).toBeHidden()
       }
@@ -118,6 +123,7 @@ test('переход на шифрование, потеря ответа и п�
     await panel.getByText('Проверить и подключить').click()
     await sync(device)
     await device.locator('.connection-view > button').click()
+    await expect(device.locator('.shelf-book .binding[data-material=suede][data-finish=bronze]')).toBeVisible()
     await device.locator('.shelf-book').click()
     await edit(device,device===page?'Секретная правка':'С телефона')
   }
@@ -246,6 +252,7 @@ test('приватная синхронизация, шифрование и к�
   await sync(page)
   await page.locator('.connection-view > button').click()
   await page.locator('.shelf-book').click()
+  await page.getByRole('button',{name:'Содержание'}).click()
   await expect(page.locator('.book-toc button').filter({hasText:'Гримуар'})).toHaveCount(2)
   await page.locator('.tiptap').fill('Автосинхронизация')
   await expect.poll(()=>remote.decoded().some(file=>file.endsWith('Автосинхронизация')),{timeout:25000}).toBe(true)

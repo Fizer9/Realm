@@ -4,7 +4,7 @@ import {defaults} from '../../src/domain/collection'
 
 async function room(page:Page){
   await page.goto('/')
-  await page.getByRole('navigation').getByText('Библиотека').click()
+  await page.getByRole('navigation').getByRole('button',{name:'Книги'}).click()
   await page.setViewportSize({width:1280,height:800})
 }
 async function cabinet(page:Page,title:string,size:string){
@@ -136,6 +136,7 @@ test('разделы и переход между связанными запи�
   await page.getByLabel('Название',{exact:true}).fill('Полевой журнал')
   await page.getByRole('radio',{name:'Гримуар',exact:true}).check()
   await page.getByRole('button',{name:'Создать',exact:true}).click()
+  await page.getByRole('button',{name:'Содержание'}).click()
   await page.getByRole('button',{name:'＋ Новая запись'}).click()
   await page.getByLabel('Название',{exact:true}).fill('Орбиты')
   await page.getByLabel('Раздел').selectOption({index:1})

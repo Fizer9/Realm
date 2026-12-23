@@ -6,7 +6,7 @@ import './book-design.css'
 import './reader.css'
 import {useLibraryHistory} from '../navigation/useLibraryHistory'
 import {CollectionRoom} from './CollectionRoom'
-import {LibraryDialog} from './LibraryDialog'
+import {LibraryDialog,type DialogState} from './LibraryDialog'
 import {pageLabels} from './collectionLabels'
 import {Icon} from './Icon'
 import {ReadingSettings,useReadingSettings} from './ReadingSettings'
@@ -21,7 +21,7 @@ import {bookLocation,pagesOf,restoreOptions,type Entry,type Meta} from '../domai
 import {useLibrarySync} from './useLibrarySync'
 
 const narrowReader=window.matchMedia('(max-width: 900px)')
-export type LibraryHandle = {prepareUpdate:()=>Promise<boolean>}
+export type LibraryHandle = {showCabinets:()=>void;prepareUpdate:()=>Promise<boolean>}
 export function StoredLibrary({active,ref,target,consumed,report}:{active:boolean;report:(value:boolean)=>void;target:string;consumed:()=>void;ref?:Ref<LibraryHandle>}) {
   const library=useLibrary()
   const {catalog}=useLibraryState()
@@ -30,6 +30,7 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
   const [error,setError]=useState('')
   const [name,setName]=useState(''),[action,setAction]=useState(''),[busy,setBusy]=useState(false),[link,setLink]=useState(false)
   const [history,setHistory]=useState<Entry[]|null>(null)
+  const [objectDialog,setObjectDialog]=useState<DialogState|null>(null)
   const [groupId,setGroupId]=useState('')
   const focusNew=useRef(false)
   // Restore focus after React has revealed the shelf, even on a slow frame.
@@ -38,7 +39,7 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
     const previous=previousLocation.current
     previousLocation.current={book,groupId}
     if(!active||book||link)return
-    const id=previous.book||previous.groupId
+    const id=groupId?previous.book:previous.groupId||previous.book
     if(!id||id===groupId)return
     const trigger=document.querySelector<HTMLElement>('.room-view [data-id="'+CSS.escape(id)+'"]')
     if(!trigger)return
@@ -80,14 +81,24 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
     return reload(id,page??places.current.get(id)?.page,fresh)
   }
   useImperativeHandle(ref,()=>({
+    showCabinets(){
+      if(!busy&&(!link||!syncing)&&(book||groupId||link))back('cabinets')
+    },
     async prepareUpdate(){
       if(busy||syncing)throw Error('Дождитесь завершения работы с библиотекой и повторите попытку.')
       if((session||link)&&!window.confirm('После обновления потребуется снова ввести данные для синхронизации. Сохраните ключ и текст правок перед перезагрузкой. Продолжить?'))return false
       if(!await leave())throw Error('Не удалось сохранить страницу. Проверьте изменения в библиотеке.')
       return true
     },
-  }),[busy,syncing,session,link,leave])
+  }))
   const {list:refresh,status}=library
+  function selectBook(id:string,opened:Entry|null){
+    if(id!==book||!!opened!==!!entry){
+      setFocusMode(!!opened)
+      setContentsOpen(previous=>({...previous,focus:false}))
+    }
+    setBook(id)
+  }
   // Capture the reader before sync starts. Applying a delayed response must
   // never replace newer edits or reopen a book that the reader has left.
   function prepareRefresh(){
@@ -99,7 +110,7 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
       const next=await library.readBook(catalog,book,previous?.meta.id)
       if(!unchanged())return
       if(previous?.etag!==next.entry?.etag)display(next.entry)
-      setBook(next.book)
+      selectBook(next.book,next.entry)
       setGroupId(next.group)
     }
   }
@@ -111,11 +122,12 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
       places.current.set(book,{page:entry.meta.id,top:sheet.current.scrollTop})
     }
     setTools(false)
-    if(!selected)setFocusMode(false)
     focusNew.current=fresh
     setHistory(null)
-    if(preferredBook||pageId)setGroupId(group)
-    display(opened);setBook(selected)
+    // Commit the book and its parent together so history moves once, even from a volume.
+    if(preferredBook!==undefined||pageId)setGroupId(group)
+    if(preferredBook==='')setLink(false)
+    display(opened);selectBook(selected,opened)
     if(narrowReader.matches)setToc(false)
   }
   useLayoutEffect(()=>{
@@ -167,7 +179,12 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
   const showToc=toc&&hasContents
   function newPage(){setName('');setSection('');setAction('newPage')}
   function service(task:()=>Promise<void>){setTools(false);void work(task)}
-  function back(){void work(async()=>{await reload();if(desktop())await status()})}
+  function back(destination:'parent'|'cabinets'='parent'){
+    void work(async()=>{
+      await reload(destination==='cabinets'?'':groupId)
+      if(desktop()||link)await status()
+    })
+  }
   function discard(item:Item){
     void work(async()=>{
       const source=document.querySelector<HTMLElement>('[data-id="'+CSS.escape(item.id)+'"]')
@@ -202,8 +219,8 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
   useEscape('library',()=>{
     if(link){closeLink();return true}
     if(!selected)return
-    if(focusMode){setFocusMode(false);return true}
     if(narrow&&showToc){setToc(false);tocToggle.current?.focus();return true}
+    if(focusMode){setFocusMode(false);return true}
     if(!busy)back()
     return true
   },escapeLayers.view)
@@ -219,15 +236,16 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
         await reload(book,copy.id);setError('')}catch(e){setError(problem(e))}
     }}>Сохранить черновик отдельной страницей</button>}</div>}
     {!link&&(syncError||linkLabel==='Конфликт')&&<button className="sync-warning" disabled={syncing} onClick={openLink}>Астральная связь · {syncError||'Конфликт версий'}</button>}
-    {catalog&&<div className="room-view" hidden={!!book||link}><CollectionRoom groupId={groupId} setGroupId={setGroupId} removeBook={item=>{setError('');setRemove(item)}} data={catalog} refresh={refresh} open={openFromShelf} active={active&&!book&&!link} onLink={openLink} linkLabel={syncing?'Синхронизация…':linkLabel} onTrash={()=>setTrash(true)} onError={setError}/></div>}
+    {catalog&&<CollectionRoom dialog={objectDialog} setDialog={setObjectDialog} groupId={groupId} setGroupId={setGroupId} removeBook={item=>{setError('');setRemove(item)}} data={catalog} refresh={refresh} open={openFromShelf} active={active&&!book&&!link} onLink={openLink} linkLabel={syncing?'Синхронизация…':linkLabel} onTrash={()=>setTrash(true)} onError={setError}/>}
     {link?<div className="connection-view"><button disabled={syncing} onClick={closeLink}>← Вернуться в библиотеку</button>
       <AstralLink historyLabel={labels.history} titles={new Map([...(catalog?.pages??[]),...(catalog?.books??[]),...(catalog?.shelves??[]),...(catalog?.cases??[])].map(i=>[i.id,i.title]))} page={entry?.meta.id} changed={changed} synchronize={synchronize} restore={restore} session={session} setSession={setSession} busy={syncing} setWorking={setSyncing}/></div>:
     selected&&<div className="reader" style={reading.style} data-night={reading.settings.night} data-focus-mode={focusMode} data-form={selected.place.appearance?.form}><header className="reader-nav">
-      <button title="Вернуться к шкафу" aria-label={selected.place.appearance?.form==='volume'?'Вернуться к собранию':'Вернуться к шкафу'} disabled={busy} onClick={back}><Icon name="back"/></button>
-      {focusMode?<button className="end-focus" onClick={()=>setFocusMode(false)}>Выйти</button>:<h3 title={selected.title}>{selected.title}</h3>}<small role="status" title={note.text} data-tone={note.tone||undefined}>{note.tone&&<i className="status-dot" aria-hidden="true"/>}{note.tone==='saved'&&<span aria-hidden="true">✓ </span>}{narrow&&note.tone==='saved'?'Сохранено':note.text}</small>
+      <button title="Вернуться к шкафу" aria-label={selected.place.appearance?.form==='volume'?'Вернуться к собранию':'Вернуться к шкафу'} disabled={busy} onClick={()=>back()}><Icon name="back"/></button>
+      <h3 title={selected.title}>{selected.title}</h3>
+      <small role="status" title={note.text} data-tone={note.tone||undefined}>{note.tone&&<i className="status-dot" aria-hidden="true"/>}{note.tone==='saved'&&<span aria-hidden="true">✓ </span>}{narrow&&note.tone==='saved'?'Сохранено':note.text}</small>
       {hasContents&&<button ref={tocToggle} aria-label="Содержание" title="Содержание" aria-pressed={showToc} onClick={()=>setToc(!toc)}><Icon name="contents"/></button>}
       <button title={labels.actions} aria-label={labels.actions} onClick={()=>setTools(true)}><Icon name="more"/></button></header>
-      <BookReader selected={selected} series={catalog?bookLocation(catalog,selected).group?.place.appearance:undefined} pages={pages} draft={draft} busy={busy} showToc={showToc} focusMode={focusMode}
+      <BookReader key={selected.id} selected={selected} series={catalog?bookLocation(catalog,selected).group?.place.appearance:undefined} pages={pages} draft={draft} busy={busy} showToc={showToc} focusMode={focusMode}
         open={id=>void work(()=>reload(book,id))} create={newPage} links={()=>setAction('links')}
         onPaperClick={()=>{if(narrow&&toc)setToc(false)}}/>
     </div>}
@@ -237,6 +255,7 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
       <div className="page-context"><small>Книга · {selected?.title}</small><strong>{title}</strong><small>{note.tone==='saved'?'Сохранено на устройстве':note.text} · {syncing?'Синхронизация…':linkLabel}</small></div>
       <button onClick={()=>{setTools(false);setFocusMode(!focusMode)}}>{focusMode?'Выйти из режима письма':'Режим письма'}</button>
       <button onClick={()=>{setTools(false);setAction('reading')}}>Вид страницы <Icon name="type"/></button>
+      {selected&&<button onClick={()=>service(async()=>setObjectDialog({kind:'book',item:selected,parent:selected.place.parent}))}>{selected.place.appearance?.form==='volume'?'Оформление тома':'Оформление книги'}</button>}
       {entry&&!showToc&&<button onClick={()=>{setTools(false);newPage()}}>{labels.create}</button>}
       {entry&&<>
       <button onClick={()=>service(async()=>setHistory(await library.history({id:entry.meta.id})))}>История версий</button>

@@ -2,6 +2,7 @@ import {groups, rank, readingTarget, restoredPlacement, trashPlacement, type Cat
 import {ordered, type Item, type Kind, type Place} from '../domain/collection'
 import {libraryState} from './libraryState'
 import {unchangedBook} from '../domain/appearance'
+import {personalStyles,type StyleStore} from './personalStyles'
 import type {CollectionRepository, Draft, LibraryRepository, PageRepository} from './ports'
 
 export type Change = {title:string; place:Place; remove?:boolean}
@@ -73,7 +74,7 @@ export function collectionActions(repo:CollectionRepository, nextId:()=>string) 
   }
 }
 
-export function createLibrary(repo:LibraryRepository, nextId:()=>string, notify:()=>void=()=>{}) {
+export function createLibrary(repo:LibraryRepository, nextId:()=>string, styleStore:StyleStore, notify:()=>void=()=>{}) {
   const {list,status,snapshot,subscribe,record}=libraryState(repo,notify)
   const collection:CollectionRepository={
     list:repo.list,
@@ -85,6 +86,7 @@ export function createLibrary(repo:LibraryRepository, nextId:()=>string, notify:
   const save:PageRepository['save']=request=>record(repo.save(request),metadata)
   return {
     ...collectionActions(collection, nextId),
+    styles:personalStyles(styleStore),
     list, snapshot, subscribe, newPage:collection.newPage, save, history:repo.history,
     toggleLink:(link:Parameters<PageRepository['toggleLink']>[0])=>record(repo.toggleLink(link),metadata),
     deletePage:(page:Parameters<PageRepository['deletePage']>[0])=>record(repo.deletePage(page)),

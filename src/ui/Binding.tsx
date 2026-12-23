@@ -1,11 +1,19 @@
 import './binding.css'
 import type {CSSProperties} from 'react'
 import {width,defaults,type Item,type Appearance} from '../domain/collection'
+import {classic} from '../domain/appearance'
 import {forms,heights} from './collectionLabels'
 
 import {luminance,contrastingInk} from './contrast'
 
+export const metals={gold:'#f3cd78',silver:'#d6e5f4',bronze:'#c5995e',copper:'#ec966d'}
+export function trimColour(a:Appearance){
+  const finish=a.treatment?.finish??'classic'
+  return finish==='classic'||finish==='ink'?a.trim:metals[finish]
+}
+
 export function trimSuggestion(a:Appearance){
+  if(trimColour(a)!==a.trim)return
   const l=luminance(a.binding)+.05,t=luminance(a.trim)+.05
   return Math.max(l,t)/Math.min(l,t)<2 ? contrastingInk(a.binding) : undefined
 }
@@ -32,18 +40,30 @@ export function Stamp({symbol,element}:{symbol?:string;element?:Appearance['elem
 
 type BindingProps={a:Appearance;title:string;words?:number;cover?:boolean;collection?:Appearance;number?:number}
 export function Binding({a,title,words=0,cover=false,collection,number}:BindingProps){
-  const ink=a.form==='scroll'?'#301e12':contrastingInk(a.binding)
+  const t=a.treatment??classic
+  const scroll=a.form==='scroll'
+  const metal=t.finish!=='classic'&&t.finish!=='ink'
+  const trim=trimColour(a)
+  const surface=luminance(a.binding)+.05, foil=luminance(trim)+.05
+  const legible=metal&&Math.max(surface,foil)/Math.min(surface,foil)>=4.5
+  const ink=scroll?'#301e12':legible?trim:contrastingInk(a.binding)
+  const corners=t.corners==='show'||(t.corners==='auto'&&(a.style==='filigree'||a.form==='grimoire'))
+  const bands=collection?.treatment??(collection?classic:t)
   const size=width(a,words)
-  const css={'--leather':a.binding,'--trim':a.trim,'--title':ink,
-    '--series':collection?.binding,'--series-trim':collection?.trim,
+  const css={'--leather':a.binding,'--trim':trim,'--title':ink,
+    '--strength':t.strength/100,'--band-strength':bands.strength/100,
+    '--series':collection?.binding,'--series-trim':collection?trimColour(collection):undefined,
     '--emboss':luminance(ink)>.5?'#120904bc':'#fff5cd91',
     '--spine-width':size+'px','--book-height':heights[a.height]+'px',
     '--grain-offset':((title.codePointAt(0)??0)*13+title.length*7)%94+'px'} as CSSProperties
   const compact=!cover && a.height==='pocket'
-  return <span aria-hidden="true" style={css} data-wide={size>=32} data-compact={compact} data-long={cover&&(title.length>16||/\S{8}/u.test(title))}
+  return <span aria-hidden="true" style={css} data-wide={size>=32} data-compact={compact} data-long={cover&&(title.length>16||/\S{7}/u.test(title))}
+    data-material={scroll?undefined:t.material} data-finish={t.finish} data-relief={t.relief}
+    data-bands={scroll?undefined:bands.bands} data-band-finish={bands.finish} data-frame={scroll?undefined:t.frame}
     className={['binding',a.form,a.style,a.element,cover?'cover':'',collection?'series':''].join(' ')}>
+    {t.wear>0&&<span className="binding-wear" style={{opacity:t.wear/100}}/>}
     <span className="binding-edge"/>
-    {cover && a.form!=='scroll' && (a.style==='filigree'||a.form==='grimoire') &&
+    {cover && !scroll && corners &&
       <span className="corners">{[0,1,2,3].map(n=><svg key={n} viewBox="0 0 24 24" stroke="currentColor" fill="none">
         <path d={a.form==='grimoire'?'M0 22 5 17 5 10 10 5 17 5 22 0H0ZM2 2H6L2 6Z':'M0 21Q2 12 10 10T21 0M0 10C12 10 8 0 4 5S13 12 10 0M1 1 3 3'}/>
       </svg>)}</span>}

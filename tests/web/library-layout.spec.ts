@@ -1,7 +1,7 @@
 import {test,expect} from './fixture'
 import type {Page} from '@playwright/test'
 import type {Catalog} from '../../src/domain/catalog'
-import {defaults,type Item,type Place} from '../../src/domain/collection'
+import {defaults,growth,width,type Item,type Place} from '../../src/domain/collection'
 
 const item=(id:string,title:string,parent:string|null,order:string,place:Partial<Place>={}):Item=>({
   id,title,revision:1,etag:id,place:{parent,order,...place},
@@ -43,6 +43,34 @@ async function openGallery(page:Page,data:Catalog=catalog){
   await page.locator('[data-space-link=library]').click()
   await expect(page.locator('.bookcase')).toHaveCount(catalog.cases.length)
 }
+
+test('место на полке совпадает с шириной каждого корешка, включая тома',async({page})=>{
+  const sample=structuredClone(catalog)
+  const widths=Array.from({length:growth.max-growth.min+1},(_,i)=>growth.min+i)
+  sample.books=widths.map((manualWidth,i)=>item('b'+i,'Книга '+i,'s11',String(i+100),{
+    appearance:{...appearance,manualWidth},
+  }))
+  sample.books.push(item('atlas','Атлас','s11','200',{appearance:{...defaults,form:'volumes'}}),
+    item('one','Первый','atlas','1',{volumeNumber:1,appearance:{...defaults,form:'volume'}}),
+    item('two','Второй','atlas','2',{volumeNumber:2,appearance:{...appearance,form:'volume',manualWidth:31}}),
+    item('last','Конец','s11','300',{appearance:defaults}))
+  sample.pages[0].grimoireId='one'
+  sample.pages[0].words=12345
+  await openGallery(page,sample)
+  for(const viewport of [1280,390]){
+    await page.setViewportSize({width:viewport,height:760})
+    const sizes=await page.locator('.shelf-book').evaluateAll(buttons=>buttons.map(button=>{
+      const slot=button.parentElement!.getBoundingClientRect(),box=button.getBoundingClientRect()
+      const spines=Array.from(button.children,el=>el.getBoundingClientRect())
+      return {width:box.width,x:box.x,end:box.right,slot:slot.width,
+        aligned:spines.every((s,i)=>s.left===(i?spines[i-1].right:box.left))&&spines.at(-1)!.right===box.right}
+    }))
+    expect(sizes.map(b=>b.width).slice(0,widths.length)).toEqual(widths)
+    expect(sizes.at(-2)!.width).toBeCloseTo(width(defaults,12345)+31,1)
+    expect(sizes.at(-1)!.width).toBe(growth.min)
+    expect(sizes.every((b,i)=>b.aligned&&b.width===b.slot&&(!i||b.x===sizes[i-1].end))).toBe(true)
+  }
+})
 
 test('подсказка и меню показывают один переплёт, описание и число записей',async({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})

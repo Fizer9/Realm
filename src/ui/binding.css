@@ -10,7 +10,7 @@
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:3px;padding:11px 0;color:var(--trim);line-height:1;
   border-radius:36% 32% 18% 18% / 5px 5px 3px 3px;
-  background:var(--edge-light),var(--pores),var(--leather);
+  background:var(--edge-light),var(--surface-grain,var(--pores)),var(--leather);
   box-shadow:inset 0 0 0 1px #10070487,inset 1px 2px 1px #fff2c855,inset -1px -2px 2px #13050177,1px 2px 2px #0e050399;
 }
 .binding:not(.cover)::before{
@@ -51,7 +51,7 @@
   background:var(--foil),var(--ground);box-shadow:0 1px 2px #120905a8,inset 0 1px #fff4c23d;
 }
 .binding-foot{inset:auto 0 5px}
-.binding.plain:not(.series,.scroll) :is(.binding-edge,.binding-foot){display:none}
+.binding.plain:not(.series,.scroll,[data-bands=show]) :is(.binding-edge,.binding-foot){display:none}
 .binding.filigree:not(.series,.scroll) :is(.binding-edge,.binding-foot){
   inset-inline:12%;height:3px;background:none;border-bottom:0;box-shadow:none;
 }
@@ -87,7 +87,8 @@
   content:'';position:absolute;inset:.65em .58em .65em .96em;
   border:1px solid var(--trim);border-radius:.2em;
 }
-.binding.cover.plain:not(.grimoire,.series)::before{display:none}
+.binding.cover.plain:not(.grimoire,.series,[data-frame=show])::before,
+.binding.cover[data-frame=hide]::before{display:none}
 .binding.cover .corners{border:0}
 .corners svg{position:absolute;top:0;left:0;width:1.48em;height:1.48em}
 .corners svg:nth-child(even){left:auto;right:0;scale:-1 1}
@@ -144,3 +145,57 @@
 .binding.scroll.cover .binding-accent{bottom:.95em}
 .binding.scroll.cover .binding-accent::before,.binding.scroll.cover .binding-accent::after{display:none}
 .binding.scroll.cover .sigil{color:var(--leather)}
+
+/* Material swatches and bindings share the same scale and colour. */
+.material-sample{
+  --grain-offset:0px;--pores:url('./library/leather.svg') 0 0 / 94px 120px;
+  background:var(--surface-grain,var(--pores))
+}
+[data-material=cloth]{
+  --surface-grain:
+    repeating-linear-gradient(90deg,#fff6d211 0 1px,#180c181f 1px 2px),
+    repeating-linear-gradient(0deg,#fff8dd13 0 1px,#160d2121 1px 2px,transparent 2px 3px),
+    var(--pores);
+}
+[data-material=vellum]{
+  --surface-grain:
+    radial-gradient(ellipse at 62% 32%,#ffedbc22,transparent 64%),
+    radial-gradient(ellipse at 12% 83%,#68370826,transparent 50%),
+    url('./library/vellum.svg') var(--grain-offset) 0 / 148px 172px,
+    linear-gradient(105deg,#67401422,#feeac411 14% 89%,#6335092b);
+}
+[data-material=suede]{
+  --surface-grain:
+    url('./library/nap.svg') var(--grain-offset) 0 / 94px 120px,
+    linear-gradient(142deg,#fff2e20d,transparent 54%,#1b0b1226);
+}
+[data-material=lacquer]{
+  --surface-grain:
+    linear-gradient(140deg,#fff3 0%,transparent 17% 22%,#ffffff21 23% 32%,transparent 33% 72%,#ffffff14 73%,transparent 78%),
+    linear-gradient(90deg,transparent 6%,#ffffff59 13%,transparent 22% 80%,#11031952 96%,#fffeee38);
+}
+.binding-wear{
+  position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:url('./library/wear.svg') var(--grain-offset) 0 / 94px 120px;
+  box-shadow:inset 0 0 4px 1px #3b180686;
+  mask-image:linear-gradient(90deg,black,transparent 12% 88%,black),linear-gradient(black,transparent 13% 88%,black);
+}
+.binding.cover:not(.scroll)::before,.binding :is(.sigil,.corners,.binding-accent){opacity:var(--strength)}
+.binding :is(.binding-edge,.binding-foot){opacity:var(--band-strength)}
+.binding[data-bands=hide] :is(.binding-edge,.binding-foot){display:none}
+.binding[data-relief=flat] :is(.spine-title,.volume-number){text-shadow:none}
+.binding[data-relief=pressed] :is(.spine-title,.volume-number){
+  text-shadow:0 -1px 1px #100716cc,0 1px .6px #fff3cf45;
+}
+.binding[data-band-finish=ink]{--foil:linear-gradient(var(--band),var(--band))}
+.binding[data-band-finish=ink] :is(.binding-edge,.binding-foot){box-shadow:none}
+.binding[data-finish=ink] .sigil{filter:none;color:var(--trim)}
+.binding:not([data-band-finish=classic],[data-band-finish=ink]){
+  --foil:linear-gradient(111deg,#37180377,transparent 23%,#fffa 41%,transparent 50% 72%,#51240866),linear-gradient(var(--band),var(--band));
+}
+.binding:not([data-finish=classic],[data-finish=ink]) :is(.sigil,.corners){
+  color:var(--trim);filter:drop-shadow(0 .6px .3px #30140cf0) drop-shadow(0 -.45px .2px #fff4d9bd);
+}
+.binding.cover:not([data-finish=classic],[data-finish=ink],.scroll)::before{
+  box-shadow:inset 0 1px #fff3d673,0 1px #220a0299;
+}

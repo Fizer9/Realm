@@ -28,7 +28,39 @@ pub struct Place {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Treatment {
+    material: String,
+    finish: String,
+    relief: String,
+    strength: u8,
+    wear: u8,
+    corners: String,
+    frame: String,
+    bands: String,
+}
+
+impl Treatment {
+    fn valid(&self) -> bool {
+        matches!(
+            self.material.as_str(),
+            "leather" | "cloth" | "vellum" | "suede" | "lacquer"
+        ) && matches!(
+            self.finish.as_str(),
+            "classic" | "ink" | "gold" | "silver" | "bronze" | "copper"
+        ) && matches!(self.relief.as_str(), "raised" | "flat" | "pressed")
+            && self.strength <= 100
+            && self.wear <= 100
+            && [&self.corners, &self.frame, &self.bands]
+                .iter()
+                .all(|v| matches!(v.as_str(), "auto" | "show" | "hide"))
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Appearance {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub treatment: Option<Treatment>,
     pub form: String,
     pub height: String,
     pub thickness: String,
@@ -43,6 +75,7 @@ pub struct Appearance {
 impl Default for Appearance {
     fn default() -> Self {
         Self {
+            treatment: None,
             form: "grimoire".into(),
             height: "normal".into(),
             thickness: "auto".into(),
@@ -126,6 +159,7 @@ pub fn check(dir: &str, place: Option<&Place>) -> Result<()> {
                 a.element.as_str(),
                 "astral" | "fire" | "nature" | "ice" | "none"
             )
+            || a.treatment.as_ref().is_some_and(|t| !t.valid())
             || a.description.len() > 8192
             || a.symbol.chars().count() > 4
         {

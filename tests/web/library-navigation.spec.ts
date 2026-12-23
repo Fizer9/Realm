@@ -8,8 +8,8 @@ type Entry={meta:Meta;body:string;etag:string;words:number}
 const long=Array.from({length:40},(_,i)=>'## Глава '+(i+1)+'\n\n'+'Строка текста. '.repeat(20).trim()).join('\n\n')
 
 // A catalog behind the Tauri bridge: a case, two shelves, a grimoire of three pages and a collection of one volume.
-async function catalogue(page:Page){
-  await page.addInitScript(({appearance,long})=>{
+async function catalogue(page:Page,failSave=false){
+  await page.addInitScript(({appearance,long,failSave})=>{
     const item=(id:string,parent:string|null,title:string):Item=>({id,title,etag:id,revision:1,place:{parent,order:'8',appearance}})
     const c=item('c',null,'Шкаф');c.place={parent:null,order:'8'}
     const shelf=item('s','c','Север'),south=item('z','c','Юг'),book=item('b','s','Орбиты')
@@ -22,13 +22,59 @@ async function catalogue(page:Page){
       if(cmd==='plugin:event|listen')return 1
       if(p?.op==='list')return structuredClone({cases:[c],shelves:[shelf,south],books:[book,atlas,tom],pages,trash:[],root:'test'})
       if(p?.op==='open')return structuredClone(entries[p.args.id])
+      if(p?.op==='save'&&failSave)throw Error('Не удалось записать страницу')
       if(p?.op==='save'){const e=entries[p.args.id];e.body=p.args.body??'';e.meta={...e.meta,title:p.args.title??e.meta.title,revision:e.meta.revision+1};return structuredClone(e)}
       if(p?.op==='furniture'){const subject=[c,shelf,south,book,atlas,tom].find(i=>i.id===p.args.id)!;subject.place=p.args.place;return structuredClone(subject)}
       return {bound:false,conflicts:[]}
     }}})
-  },{appearance:defaults,long})
+  },{appearance:defaults,long,failSave})
 }
 const space=(page:Page,key:string)=>page.locator('[data-space-link="'+key+'"]')
+
+test('повторное нажатие «Книги» сохраняет страницу и возвращает к шкафам даже из тома',async({page})=>{
+  await catalogue(page)
+  await page.goto('/')
+  const books=page.getByRole('button',{name:'Книги',exact:true})
+  await books.click()
+  const spine=page.locator('[data-id=b]'),atlas=page.locator('[data-id=v]')
+  await spine.click()
+  const editor=page.getByRole('textbox',{name:'Текст редактора'})
+  await expect(editor).toBeVisible()
+  await page.keyboard.press('Escape')
+  await editor.fill('Поправка перед выходом')
+  await books.click()
+  await expect(spine).toBeFocused()
+  await spine.click()
+  await expect(editor).toHaveText('Поправка перед выходом')
+  await page.keyboard.press('Escape')
+  await books.click()
+  await atlas.click()
+  await page.locator('.volume-cover').click()
+  await expect(page.locator('.reader')).toBeVisible()
+  await books.press('Enter')
+  await expect(atlas).toBeFocused()
+  await expect(page.locator('.reader,.volume-room')).toHaveCount(0)
+  await expect.poll(()=>page.evaluate(()=>history.state.libraryPanel?.group)).toBe('')
+  await page.goBack()
+  await expect(page.locator('main.app')).toHaveAttribute('data-space','hall')
+})
+
+test('при ошибке сохранения «Книги» оставляет черновик открытым',async({page})=>{
+  await catalogue(page,true)
+  await page.goto('/')
+  const books=space(page,'library')
+  await books.click()
+  await page.locator('[data-id=b]').click()
+  const editor=page.getByRole('textbox',{name:'Текст редактора'})
+  await expect(editor).toBeVisible()
+  await page.keyboard.press('Escape')
+  await editor.fill('Несохранённый черновик')
+  await books.click()
+  await expect(page.getByRole('alert')).toContainText('Не удалось записать страницу')
+  await expect(editor).toBeVisible()
+  await expect(editor).toHaveText('Несохранённый черновик')
+  await expect(page.locator('.case-gallery')).toBeHidden()
+})
 
 test('лист возвращается наверх при смене страницы и хранит позицию между пространствами',async({page})=>{
   await catalogue(page)
@@ -36,6 +82,8 @@ test('лист возвращается наверх при смене стра�
   await page.getByRole('button',{name:'Орбиты',exact:true}).click()
   const sheet=page.locator('.manuscript'),title=page.getByLabel('Название записи')
   await expect(title).toHaveValue('Орбита первая')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.dock')).toBeVisible()
   await sheet.evaluate(el=>{el.scrollTop=2000})
   expect(await sheet.evaluate(el=>el.scrollTop)).toBeGreaterThan(500)
   await page.locator('.book-toc').getByRole('button',{name:'Орбита вторая',exact:true}).click()
@@ -74,6 +122,7 @@ test('Escape в библиотеке закрывает вложенное и у
   await page.getByRole('button',{name:'Орбиты',exact:true}).click()
   const editor=page.getByRole('textbox',{name:'Текст редактора'})
   await editor.fill('Новая орбита')
+  await page.getByRole('button',{name:'Показать панель форматирования'}).click()
   await page.getByRole('button',{name:'Ссылка',exact:true}).click()
   await page.getByLabel('Адрес ссылки').fill('example.org')
   await page.getByRole('button',{name:'Применить'}).click()
@@ -82,6 +131,9 @@ test('Escape в библиотеке закрывает вложенное и у
   await expect(page.getByLabel('Адрес ссылки')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.locator('.reader')).toBeVisible()
+  await editor.press('Escape')
+  await expect(page.locator('.dock')).toBeVisible()
+  await expect(editor).toContainText('Новая орбита')
   await editor.press('Escape')
   await expect(page.locator('.reader')).toHaveCount(0)
   await expect(app).toHaveAttribute('data-space','library')

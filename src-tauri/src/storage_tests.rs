@@ -382,6 +382,18 @@ fn living_layout_moves_syncs_reopens_and_rejects_stale_or_occupied_edits() {
     place["order"] = json!("a");
     place["appearance"]["form"] = json!("scroll");
     place["appearance"]["manualWidth"] = json!(61);
+    let contract: Value =
+        serde_json::from_str(include_str!("../../tests/binding-contract.json")).unwrap();
+    place["appearance"]["treatment"] = contract["valid"].clone();
+    for patch in contract["invalid"].as_array().unwrap() {
+        let mut invalid = place.clone();
+        invalid["appearance"]["treatment"]
+            .as_object_mut()
+            .unwrap()
+            .extend(patch.as_object().unwrap().clone());
+        let rejected = json!({"kind":"book","id":book,"etag":initial["etag"],"title":"Наблюдения","place":invalid});
+        assert!(change(rejected).is_err(), "{patch}");
+    }
     let edit =
         json!({"kind":"book","id":book,"etag":initial["etag"],"title":"Наблюдения","place":place});
     let before = a.load(&page_id).unwrap();

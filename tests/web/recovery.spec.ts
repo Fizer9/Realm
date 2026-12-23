@@ -56,6 +56,7 @@ test('Обитель и поиск используют одну последн�
   await page.locator('[data-space-link=library]').click()
   await page.locator('.shelf-book').click()
   await click(page,'Вернуться к шкафу')
+  await expect(page.locator('.shelf-book')).toBeFocused()
   await page.keyboard.press('Control+k')
   await expect(recent).toContainText('Атлас')
   await page.keyboard.press('Enter')
@@ -69,6 +70,7 @@ test('панель выделения и основная панель рабо�
   await editor.press('Control+a')
   await click(page,'Выделение · Жирный')
   await expect(editor.locator('strong')).toHaveText('Остров')
+  await click(page,'Показать панель форматирования')
   await click(page,'Жирный')
   await expect(editor.locator('strong')).toHaveCount(0)
   await expect(editor).toHaveText('Остров')
@@ -97,6 +99,7 @@ test('отказ форматирования сохраняет видимый 
 test('удаление и восстановление книги, отмена и отдельная корзина страниц',async({page})=>{
   await start(page)
   await page.locator('.tiptap').fill('Глава')
+  await click(page,'Содержание')
   await click(page,'＋ Новая страница')
   await create(page,'Вторая')
   await click(page,'Действия страницы')
@@ -163,6 +166,7 @@ test('поиск объединяет совпадающие названия, �
 
 test('черновик проекта сохраняется в книге и доступен после перезагрузки',async({page})=>{
   await start(page)
+  await page.keyboard.press('Escape')
   await page.locator('[data-space-link=forge]').click()
   await page.locator('#forge-draft').fill('Наблюдение\nВторая строка')
   await click(page,'Сохранить в библиотеку')
@@ -170,6 +174,7 @@ test('черновик проекта сохраняется в книге и д
   await expect(page.locator('.tiptap')).toContainText('Вторая строка')
   await page.reload()
   await page.locator('.shelf-book').click()
+  await click(page,'Содержание')
   await click(page,'Наблюдение')
   await expect(page.locator('.tiptap')).toContainText('Вторая строка')
 })
@@ -226,6 +231,7 @@ test('creation and settings expose only the actions needed in context',async({pa
   await page.keyboard.press('Escape')
   await click(page,'Добавить книгу на полку „Полка 1“')
   await create(page,'Атлас')
+  await click(page,'Содержание')
   await expect(page.getByRole('button',{name:'＋ Новая страница'})).toBeVisible()
   await click(page,'Действия страницы')
   await expect(dialog.getByRole('button',{name:/^(Новая страница|Сохранить)$/})).toHaveCount(0)

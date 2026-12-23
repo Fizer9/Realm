@@ -47,12 +47,6 @@ function mountScene(host:HTMLDivElement, initiallyPaused:boolean) {
       paused=value
       sync()
     },
-    replay(){
-      elapsed=progress=0
-      preview='hall'
-      emblem=null
-      sync()
-    },
     preview(space:Space){
       if((paused && space!=='hall') || space===preview) return
       preview=space
@@ -127,16 +121,7 @@ export function useHallMotion(active:boolean){
   return {
     app,world,available,paused,
     preview:(space:Space)=>scene.current?.preview(space),
-    toggle:()=>setPaused(value=>!value),
-    replay:()=>{
-      scene.current?.replay()
-      setPaused(false)
-      enter(true)
-      // RecentReading may mount after its catalog loads. Its entrance starts in CSS.
-      for(const animation of app.current?.querySelector('.resume-reading')?.getAnimations()??[]){
-        if(animation instanceof CSSAnimation && animation.animationName==='reading-in') animation.currentTime=0
-      }
-    }
+    toggle:()=>setPaused(value=>!value)
   }
 }
 
@@ -144,10 +129,7 @@ type Motion=ReturnType<typeof useHallMotion>
 
 export function HallControls({motion}:{motion:Motion}){
   const label=motion.paused?'Запустить анимацию':'Приостановить анимацию'
-  return <div className="hall-controls">
-    <button onClick={motion.replay} title="Повторить анимацию" aria-label="Повторить анимацию"><Icon name="replay"/></button>
-    <button onClick={motion.toggle} title={label} aria-label={label}><Icon name={motion.paused?'play':'pause'}/></button>
-  </div>
+  return <button className="hall-controls" onClick={motion.toggle} title={label} aria-label={label}><Icon name={motion.paused?'play':'pause'}/></button>
 }
 
 export function HallArt({motion}:{motion:Motion}){

@@ -38,6 +38,33 @@ async function touchControls(page:Page){
   return {touch,hold,ghost,rows:page.locator('.shelf-drop'),books:page.locator('.shelf-book')}
 }
 
+test('на телефоне изменение толщины сдвигает соседние книги без зазоров',async({page})=>{
+  const {books}=await touchLibrary(page)
+  const dialog=page.getByRole('dialog')
+  await page.locator('.place-new').first().tap()
+  await dialog.getByLabel('Название',{exact:true}).fill('Восток')
+  await dialog.getByLabel('Сразу открыть').uncheck()
+  await dialog.getByRole('button',{name:'Создать',exact:true}).tap()
+  await expect(books).toHaveCount(3)
+  const positions=()=>books.evaluateAll(items=>items.map(item=>{
+    const rect=item.getBoundingClientRect()
+    return [rect.left-items[0].getBoundingClientRect().left,rect.width]
+  }))
+  expect(await positions()).toEqual([[0,16],[16,16],[32,16]])
+  await books.nth(1).tap()
+  await page.getByRole('button',{name:'Действия страницы'}).tap()
+  await dialog.getByRole('button',{name:'Оформление книги'}).tap()
+  await dialog.getByLabel('Толщина').selectOption('manual')
+  await dialog.getByLabel('Ширина в пикселях').fill('80')
+  await dialog.getByRole('button',{name:'Сохранить',exact:true}).tap()
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button',{name:'Книги',exact:true}).tap()
+  await expect(books.nth(1)).toBeVisible()
+  expect(await positions()).toEqual([[0,16],[16,80],[96,16]])
+  await books.last().tap()
+  await expect(page.locator('.reader-nav h3')).toHaveText('Восток')
+})
+
 test('горизонтальный жест по табличке переходит к соседнему шкафу',async({page})=>{
   const {touch,books}=await touchLibrary(page)
   expect(await page.locator('.shelf-board').first().evaluate(el=>getComputedStyle(el,'::before').content)).toBe('none')
@@ -57,17 +84,27 @@ test('горизонтальный жест по табличке переход
   await expect(books.first()).toHaveAccessibleName('Север')
 })
 
+test('долгое касание шкафа, полки и книги не вызывает меню и не открывает книгу',async({page})=>{
+  const {touch,books}=await touchLibrary(page)
+  for(const target of [page.locator('.case-crown h3'),page.locator('.case-crown .item-more'),
+    page.locator('.shelf-name').first(),books.first()]){
+    await touch('touchStart',target)
+    await page.waitForTimeout(650)
+    await expect(page.locator('dialog[open]')).toHaveCount(0)
+    await touch('touchEnd')
+    await expect(page.locator('.drag-ghost')).toBeHidden()
+    await expect(page.locator('dialog[open],.reader,.move-notice')).toHaveCount(0)
+    expect(await target.evaluate(el=>getComputedStyle(el).getPropertyValue('-webkit-tap-highlight-color'))).toBe('rgba(0, 0, 0, 0)')
+  }
+  await page.locator('.case-crown .item-more').tap()
+  await expect(page.getByRole('button',{name:'Добавить полку'})).toBeVisible()
+})
+
 test('удержание корешка, порядок книг, отмена и перенос между полками', async ({page})=>{
   const {touch,hold,ghost,rows,books}=await touchLibrary(page)
   await hold(books.first())
   await touch('touchEnd')
   await expect(ghost).toBeHidden()
-  const menu=page.getByRole('dialog',{name:'Север'})
-  await expect(menu.locator('.book-summary .binding.cover')).toBeVisible()
-  await expect(menu.locator('.book-kind')).toHaveText('Книга')
-  await expect(menu.locator('small')).toHaveText('Страниц: 0 · Слов: 0')
-  await expect(page.getByRole('button',{name:'Открыть',exact:true})).toBeVisible()
-  await page.getByRole('button',{name:'Закрыть диалог'}).tap()
   await expect(page.locator('.reader,.move-notice,dialog[open]')).toHaveCount(0)
   await hold(books.last())
   await touch('touchMove',books.first(),.2)
@@ -139,6 +176,7 @@ test('сенсорное меню и сохранение библиотеки �
   await page.locator('.place-new').first().tap()
   await create('Север')
   const editor = page.getByRole('textbox', { name: 'Текст редактора' })
+  await page.getByRole('button',{name:'Показать панель форматирования'}).tap()
   await expect(page.getByRole('button',{name:'Ещё',exact:true})).toBeVisible()
   await page.getByRole('button',{name:'Ещё',exact:true}).tap()
   await expect(page.getByRole('button',{name:'Ссылка',exact:true})).toBeVisible()
@@ -149,18 +187,16 @@ test('сенсорное меню и сохранение библиотеки �
 
   await expect(page.locator('.shelf-book')).toHaveCSS('touch-action', 'auto')
   await expect(page.locator('.shelf-slot .item-more')).toHaveCount(0)
-  const {hold,books,touch}=await touchControls(page)
-  await hold(books.first())
-  await touch('touchEnd')
+  const book=page.locator('.shelf-book')
+  await book.tap()
+  await page.getByRole('button',{name:'Действия страницы'}).tap()
   const deleteBook = page.getByRole('button', { name: 'Удалить книгу…', exact: true })
   await expect(deleteBook).toBeInViewport({ ratio: 1 })
   await deleteBook.tap()
   await page.getByRole('button', { name: 'Переместить книгу в корзину' }).tap()
   await expect(page.locator('.shelf-book')).toHaveCount(0)
   await page.getByRole('button', { name: 'Вернуть', exact: true }).tap()
-  await hold(books.first())
-  await touch('touchEnd')
-  await page.getByRole('button', { name: 'Открыть', exact: true }).tap()
+  await book.tap()
   await expect(editor).toHaveText('Первая экспедиция')
   await page.setViewportSize({ width: 320, height: 568 })
   expect(await page.locator('.manuscript').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
@@ -180,6 +216,7 @@ test('единственная панель навигации в Обители
     await page.setViewportSize({width,height:1024})
     const bounds=await page.locator('.dock button').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().toJSON()))
     expect(bounds).toHaveLength(6)
+    expect(bounds.every(b=>b.width>=44&&b.height===44)).toBe(true)
     expect(bounds.every(b=>b.left>=0&&b.right<=width&&b.bottom<=1024)).toBe(true)
     for(const [i,a] of bounds.entries())for(const b of bounds.slice(i+1)){
       expect(a.bottom<=b.top||b.bottom<=a.top||a.right<=b.left||b.right<=a.left).toBe(true)

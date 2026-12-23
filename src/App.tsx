@@ -11,7 +11,7 @@ import { UpdateNotice } from './ui/UpdateNotice'
 import type { LibraryHandle } from './ui/StoredLibrary'
 const StoredLibrary = lazy(() => import('./ui/StoredLibrary').then(m=>({default:m.StoredLibrary})))
 const spaces:Space[]=['hall',...destinations]
-const compactNames: Partial<Record<Space,string>> = { hall:'Дом', library:'Книги', observatory:'Звёзды', mastery:'Навыки' }
+const spaceLabel=(key:Space)=>key==='hall'?'Обитель':rooms[key].short
 export default function App() {
   const {space,visited,navigate,escapeHint}=useSpaces()
   const inHall=space==='hall'
@@ -30,6 +30,10 @@ export default function App() {
     focus?.focus({preventScroll:true})
   },[space,inHall])
   function openPage(id:string){setTarget(id);navigate('library')}
+  function selectSpace(key:Space){
+    if(key==='library'&&space===key)library.current?.showCabinets()
+    else navigate(key)
+  }
   return <main ref={motion.app} className="app" data-space={space} data-paused={motion.paused}>
     <header className="top" hidden={!inHall}>
       <svg className="crest" aria-hidden="true" viewBox="0 0 40 46" fill="none" stroke="currentColor">
@@ -53,14 +57,12 @@ export default function App() {
     <nav className="dock" aria-label="Пространства">
       <span aria-hidden="true" className="dock-indicator" style={{transform:'translateX('+spaces.indexOf(space)*100+'%)'}}/>
       {spaces.map(key=>
-      <button key={key} data-space-link={key} aria-current={space===key?'page':undefined} onClick={()=>navigate(key)}
+      <button key={key} data-space-link={key} aria-label={spaceLabel(key)} title={spaceLabel(key)} aria-current={space===key?'page':undefined} onClick={()=>selectSpace(key)}
         onPointerEnter={event=>{if(event.pointerType!=='touch')motion.preview(key)}}
         onPointerLeave={()=>motion.preview('hall')}
         onFocus={event=>{if(event.currentTarget.matches(':focus-visible'))motion.preview(key)}}
         onBlur={()=>motion.preview('hall')}>
         <Icon name={key}/>
-        <span className="space-name">{key==='hall'?'Обитель':rooms[key].short}</span>
-        {compactNames[key] && <span className="space-compact">{compactNames[key]}</span>}
       </button>)}</nav>
     {unsaved&&space!=='library'&&<button className="unsaved-return" onClick={()=>navigate('library')}>Есть несохранённый текст · Вернуться в библиотеку</button>}
     {escapeHint&&<p className="escape-hint" role="status">Ещё раз Esc — вернуться в Обитель</p>}

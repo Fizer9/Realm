@@ -8,7 +8,7 @@ export const heightNames:Record<typeof options.heights[number],string>={pocket:'
 export const sizes:Record<typeof options.sizes[number],string>={compact:'Компактный',regular:'Обычный',large:'Большой'}
 export const materials:Record<typeof options.materials[number],string>={walnut:'Орех',ebony:'Тёмное дерево',birch:'Светлое дерево',astral:'Астральный'}
 export const elements:Record<typeof options.elements[number],string>={astral:'Астральная',fire:'Огненная',nature:'Природная',ice:'Ледяная',none:'Без стихии'}
-export const styles:Record<typeof options.styles[number],string>={bands:'Тиснёные пояса',filigree:'Филигрань',plain:'Гладкая кожа'}
+export const styles:Record<typeof options.styles[number],string>={bands:'Тиснёные пояса',filigree:'Филигрань',plain:'Гладкий'}
 
 export function shelfLabel(shelf:Item,shelves:Item[]){
   return shelf.title||'Полка '+(ordered(shelves,shelf.place.parent).findIndex(s=>s.id===shelf.id)+1)

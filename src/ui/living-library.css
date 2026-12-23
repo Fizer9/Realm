@@ -214,7 +214,7 @@ nav.collection-tools>button svg{width:18px;height:18px}
   background:var(--grain),linear-gradient(var(--edge),var(--wood) 74%,var(--wood-lit));
 }
 .shelf-space{
-  position:relative;z-index:1;display:flex;align-items:flex-end;gap:1px;
+  position:relative;z-index:1;display:flex;align-items:flex-end;
   min-height:156px;padding:15px 14px 5px;
   overflow-x:auto;overflow-y:hidden;
 }
@@ -222,7 +222,7 @@ nav.collection-tools>button svg{width:18px;height:18px}
 .shelf-slot{position:relative;display:flex;align-items:flex-end;flex:none}
 .stored-library .shelf-book{
   border:0;background:none;border-radius:3px;margin:0;padding:0;
-  display:flex;align-items:flex-end;justify-content:center;gap:2px;position:relative;flex:none;
+  display:flex;align-items:flex-end;width:max-content;max-width:none;position:relative;flex:none;
   box-shadow:1px 3px 4px #08030170;transform-origin:bottom;
 }
 .stored-library .shelf-book:hover{z-index:1;box-shadow:6px 5px 9px #080301d6}
@@ -238,8 +238,8 @@ nav.collection-tools>button svg{width:18px;height:18px}
   .stored-library .shelf-book:hover{outline:2px solid #ffdfa0;outline-offset:1px;box-shadow:0 0 0 4px #21150f}
 }
 @media(prefers-reduced-motion:no-preference){
-  .shelf-book .binding{transition:translate .14s,scale .14s}
-  .shelf-book:is(:hover,:focus-visible):not([data-opening=true]) .binding{translate:0 -4px;scale:1.02}
+  .shelf-book .binding{transition:translate .14s}
+  .shelf-book:is(:hover,:focus-visible):not([data-opening=true]) .binding{translate:0 -4px}
   .volume-cover .binding{transition:translate .14s}
   .volume-cover:is(:hover,:focus-visible,[data-opening=true]) .binding{translate:0 -4px}
   .room-view:not([hidden]),.volume-room,.spine-card{animation:book-fade .16s ease-out}
@@ -398,7 +398,9 @@ nav.collection-tools>button svg{width:18px;height:18px}
 @media(prefers-reduced-motion:reduce){.stored-library *{animation-duration:0s!important;transition-duration:0s!important}}
 
 
-.shelf-book,.drag-grip{touch-action:none;user-select:none;cursor:grab}.shelf-book:active,.drag-grip:active{cursor:grabbing}
+.collection-room{-webkit-tap-highlight-color:transparent}
+.case-gallery,.volume-room,.collection-tools button,.empty-room{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.shelf-book,.drag-grip{touch-action:none;cursor:grab}.shelf-book:active,.drag-grip:active{cursor:grabbing}
 .drag-ghost{position:fixed;z-index:90;pointer-events:none;display:flex;filter:drop-shadow(4px 7px 4px #0009);transform:rotate(-4deg);color:#f4e6d2}
 .drag-ghost[data-touch=true]{transform:translate(-50%,calc(-100% - 24px)) rotate(-4deg);width:max-content;max-width:90vw;overflow:hidden}
 .drag-ghost[data-invalid] .binding{opacity:.55;filter:grayscale(1)}
@@ -447,7 +449,7 @@ nav.collection-tools>button svg{width:18px;height:18px}
 }
 
 @media (max-width: 660px), (any-pointer: coarse) {
-  .stored-library .shelf-book { touch-action: auto; -webkit-touch-callout: none; -webkit-user-select: none; min-width: 44px; box-shadow: none }
+  .stored-library .shelf-book { touch-action: auto; box-shadow: none }
   .shelf-slot .shelf-book:focus-visible { outline-offset: -2px }
   .stored-library :is(.item-more, .drag-grip, .new-case, .place-new, .place-new[data-empty]) {
     width: 44px;
@@ -529,8 +531,6 @@ nav.collection-tools>button svg{width:18px;height:18px}
 .page-context{display:grid;gap:4px;overflow-wrap:anywhere;padding:4px 2px 12px}
 .page-context small{color:var(--ink-dim)}
 .app[data-space=library]:has(.reader[data-focus-mode=true]) .dock{display:none}
-.reader-nav .end-focus{font-size:14px;flex:1;max-width:90px;padding:4px}
-.reader[data-focus-mode=true] .reader-nav small{margin-left:auto}
 @media(max-width: 760px), (any-pointer:coarse) and (max-width:970px){
   .reader-nav small[data-tone=unsaved]{font-size:0}
   .reader-nav small[data-tone=unsaved]::after{content:'Черновик';font-size:12px;color:#ffcbb5}
@@ -599,7 +599,7 @@ nav.collection-tools>button svg{width:18px;height:18px}
   .library-dialog:not(.anchored-dialog){border-radius:18px}
 }
 @media(max-width:760px),(any-pointer:coarse){
-  .reader-nav button:not(.end-focus){padding:0}
+  .reader-nav button{padding:0}
 }
 @media(max-width:660px){
   .case-crown,.shelf-board,.case-foot{touch-action:pan-y pinch-zoom}

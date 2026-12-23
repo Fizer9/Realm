@@ -1,5 +1,4 @@
 export const paths = {
-  replay:'M3 10a9 9 0 1 1 2 8M3 4v6h6',
   pause:'M8 5v14M16 5v14',
   play:'M6 4l13 8-13 8z',
   hall:'M3 21V10l5 3V9l4-7 4 7v4l5-3v11zM10 21v-4a2 2 0 0 1 4 0v4M12 9v1',

@@ -1,15 +1,43 @@
-import {useEffect, useRef, useState, type PointerEvent, type RefObject} from 'react'
+import {useEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject} from 'react'
 import type {Item, Kind} from '../domain/collection'
 
-export type Subject = {kind:Kind; item:Item; spineWidth?:number}
+export type Subject = {kind:Kind; item:Item}
 import type {Destination as Target} from '../application/library'
 export type {Target}
 type Point = {x:number; y:number}
 const holdDelay=350
 const swipeThreshold=9
 
+// Some mobile browsers send a contextmenu while the finger is down,
+// others synthesize a click on release, even on the ⋯ buttons.
+function useCollectionPress(suppressClick:RefObject<boolean>){
+  const touchStart=useRef<number|null>(null)
+  return {
+    onPointerDownCapture(e:PointerEvent){
+      if(!e.isPrimary)return
+      touchStart.current=e.pointerType==='touch'?e.timeStamp:null
+      suppressClick.current=false
+    },
+    onPointerUpCapture(e:PointerEvent){
+      if(touchStart.current!==null&&e.timeStamp-touchStart.current>=holdDelay)suppressClick.current=true
+    },
+    onClickCapture(e:MouseEvent){
+      if(!suppressClick.current||!e.detail)return
+      e.preventDefault()
+      e.stopPropagation()
+    },
+    onContextMenuCapture(e:MouseEvent){
+      const pointer='pointerType' in e.nativeEvent&&e.nativeEvent.pointerType
+      if(pointer==='touch'||(!pointer&&touchStart.current!==null)){
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    },
+  }
+}
+
 type Gesture = {
-  subject:Subject
+  subject:Subject & {spineWidth:number}
   start:Point
   point?:Point
   pointer:number
@@ -52,10 +80,11 @@ function scrollAtEdge({x,y}:Point){
   return left!==row?.scrollLeft||top!==gallery?.scrollTop
 }
 
-export function useCollectionDrag(gallery:RefObject<HTMLElement|null>, enabled:boolean, lock:RefObject<boolean>, move:(subject:Subject,target:Target)=>void, menu:(subject:Subject,event:PointerEvent<HTMLElement>)=>void){
+export function useCollectionDrag(gallery:RefObject<HTMLElement|null>, enabled:boolean, lock:RefObject<boolean>, move:(subject:Subject,target:Target)=>void){
   const gesture=useRef<Gesture|null>(null)
   const suppressClick=useRef(false)
-  const [drag,setDrag]=useState<(Subject & {touchBook:boolean})|null>(null)
+  const press=useCollectionPress(suppressClick)
+  const [drag,setDrag]=useState<(Gesture['subject'] & {touchBook:boolean})|null>(null)
   const [point,setPoint]=useState<Point>({x:0,y:0})
   const [target,setTarget]=useState<Target|null>()
 
@@ -88,7 +117,7 @@ export function useCollectionDrag(gallery:RefObject<HTMLElement|null>, enabled:b
     const touchStart=(e:TouchEvent)=>{
       if(e.touches.length>1)finish()
     }
-    // The synthetic click after releasing a long press can hit the newly opened menu.
+    // Releasing a held book must not generate a tap that opens it.
     const touchEnd=(e:TouchEvent)=>{
       if(suppressClick.current&&e.cancelable&&e.target instanceof Element&&e.target.closest('.shelf-book'))e.preventDefault()
     }
@@ -127,7 +156,6 @@ export function useCollectionDrag(gallery:RefObject<HTMLElement|null>, enabled:b
     return {
       onPointerDown:(e:PointerEvent<HTMLElement>)=>{
         if(!enabled||e.button!==0||!e.isPrimary||lock.current||gesture.current)return
-        suppressClick.current=false
         const start={x:e.clientX,y:e.clientY}
         const g:Gesture={
           subject:{...subject,spineWidth:e.currentTarget.getBoundingClientRect().width},
@@ -167,13 +195,11 @@ export function useCollectionDrag(gallery:RefObject<HTMLElement|null>, enabled:b
         if(!g||g.pointer!==e.pointerId)return
         const t=g.point&&destination(g.subject.kind,{x:e.clientX,y:e.clientY})
         finish()
-        if(g.touchBook&&g.active&&!g.point)menu(g.subject,e)
-        else if(t)move(g.subject,t)
+        if(t)move(g.subject,t)
       },
       onLostPointerCapture:cancel,
       onPointerCancel:cancel,
     }
   }
-  const holdingBook=()=>gesture.current?.touchBook
-  return {drag,target,point,dragHandle,suppressClick,holdingBook}
+  return {drag,target,point,dragHandle,press}
 }

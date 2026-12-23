@@ -1,8 +1,9 @@
 import {useEffect,useId,useRef,useState,type ReactNode} from 'react'
-import {elements,forms,heights,ordered,styles,width,growth,type Appearance,type Item} from '../domain/collection'
-import {finishBook,matchingPreset,presets} from '../domain/appearance'
+import {DesignLibrary} from './DesignLibrary'
+import {bindingMaterials,decorationFinishes,reliefs,visibility,type Treatment,elements,forms,heights,ordered,styles,width,growth,type Appearance,type Item} from '../domain/collection'
+import {classic,finishBook,matchingPreset,presets,type Finish} from '../domain/appearance'
 import type {Catalog} from '../domain/catalog'
-import {Binding,BookBinding,Stamp,trimSuggestion} from './Binding'
+import {Binding,BookBinding,Stamp,metals,trimColour,trimSuggestion} from './Binding'
 import * as labels from './collectionLabels'
 
 type Stats=ReadonlyMap<string,{words:number}>
@@ -11,6 +12,11 @@ type DesignProps={
   a:Appearance;original:Appearance;change:(a:Appearance)=>void;children:ReactNode
 }
 
+const fabrics={leather:'Кожа',cloth:'Ткань',vellum:'Пергамент',suede:'Замша',lacquer:'Лак'}
+const finishes={classic:'Классика',ink:'Матовая краска',gold:'Золото',silver:'Серебро',bronze:'Бронза',copper:'Медь'}
+const depth={raised:'Выпуклые',flat:'Плоские',pressed:'Вдавленные'}
+const modes={auto:'По стилю',show:'Показать',hide:'Скрыть'}
+const details={corners:'Уголки',frame:'Рамка',bands:'Пояса'}
 const names={observatory:'Обсерватория',herbarium:'Гербарий',ember:'Угли',frost:'Иней'}
 const symbols:Record<string,string>={'✧':'Искра','☾':'Луна','❧':'Лист','✦':'Звезда','◇':'Кристалл','☼':'Солнце','':'Без символа'}
 const hints={
@@ -109,7 +115,16 @@ export function BookDesign(props:DesignProps){
   const {a,change,original,item,stats}=props
   const [colourRevision,resetColours]=useState(0)
   const preset=matchingPreset(a),scroll=a.form==='scroll'
-  const suggestion=trimSuggestion(a)
+  const t=a.treatment??classic
+  const customColour=t.finish==='classic'||t.finish==='ink'
+  function treat(change:Partial<Treatment>){
+    props.change(finishBook(a,{...a,treatment:{...t,...change}}))
+  }
+  function apply(source:Finish){
+    resetColours(n=>n+1)
+    change(finishBook(a,source))
+  }
+  const suggestion=customColour&&trimSuggestion(a)
   const measured=Math.round(width(a,stats.get(item?.id??'')?.words??0))
   function update(values:Partial<Appearance>){
     change({...a,...values})
@@ -136,18 +151,47 @@ export function BookDesign(props:DesignProps){
       <Choices kind="presets" label="Оформление" values={presets} value={preset}
         caption={key=>names[key]} onPick={id=>{resetColours(n=>n+1);change(finishBook(a,id))}}
         render={id=><><Binding cover title={props.name} a={finishBook(a,id)}/><span>{names[id]}</span></>}/>
+      <DesignLibrary data={props.data} item={item} draft={a} title={props.name} apply={apply}/>
       <details open={!!item}>
         <summary>Переплёт и размеры</summary>
+        {section('Материал и отделка',()=>change(finishBook(a,{...a,treatment:original.treatment})))}
+        {!scroll&&<Choices kind="fabrics" label="Материал переплёта" values={bindingMaterials} value={t.material}
+          caption={key=>fabrics[key]} onPick={material=>treat({material})}
+          render={key=><><span className="material-sample" data-material={key} style={{backgroundColor:a.binding}}/>{fabrics[key]}</>}/>}
+        <span>Отделка</span>
+        <Choices kind="finishes" label="Отделка" values={decorationFinishes} value={t.finish}
+          caption={key=>finishes[key]} onPick={finish=>{resetColours(n=>n+1);treat({finish})}}
+          render={key=><><i data-finish={key} style={{backgroundColor:key==='classic'||key==='ink'?a.trim:metals[key]}}/>{finishes[key]}</>}/>
+        <span>Буквы</span>
+        <Choices kind="styles" label="Рельеф букв" values={reliefs} value={t.relief}
+          caption={key=>depth[key]} onPick={relief=>treat({relief})} render={key=>depth[key]}/>
+        <div className="design-pair treatment-sliders">
+          <label>Украшения · {t.strength}%
+            <input aria-label="Интенсивность украшений" type="range" min="0" max="100" value={t.strength} onChange={e=>treat({strength:e.target.valueAsNumber})}/>
+          </label>
+          <label>Потёртости · {t.wear}%
+            <input aria-label="Потёртости" type="range" min="0" max="100" value={t.wear} onChange={e=>treat({wear:e.target.valueAsNumber})}/>
+          </label>
+        </div>
+        {!scroll&&<div className="trim-options">
+          {(['corners','frame','bands'] as const).map(key=>key==='bands'&&a.form==='volume'?null:
+            <label key={key}>{details[key]}
+              <select value={t[key]} onChange={e=>treat({[key]:e.target.value})}>
+                {visibility.map(mode=><option value={mode} key={mode}>{modes[mode]}</option>)}
+              </select>
+            </label>)}
+        </div>}
         {section('Цвета',()=>{resetColours(n=>n+1);update({binding,trim})})}
         <div className="design-pair" key={colourRevision}>
           <Colour label={scroll?'Лента':'Переплёт'} value={a.binding} onChange={binding=>update({binding})}/>
-          <Colour label={scroll?'Кант ленты':'Украшения'} value={a.trim} onChange={trim=>update({trim})}/>
+          {customColour&&<Colour label={scroll?'Кант ленты':'Украшения'} value={a.trim} onChange={trim=>update({trim})}/>}
+          {!customColour&&<small>Цвет украшений задаёт отделка «{finishes[t.finish]}».</small>}
         </div>
         {suggestion&&<button type="button" className="suggest-trim" onClick={()=>{resetColours(n=>n+1);update({trim:suggestion})}}>
           <i style={{background:suggestion}}/> Подобрать контрастную отделку</button>}
         {section('Детали',()=>update({style,symbol,element}))}
         {!scroll&&<Choices kind="styles" label="Корешок" values={styles} value={a.style} caption={key=>labels.styles[key]}
-          onPick={style=>update({style})} render={key=><><span className={'style-sample '+key} style={{backgroundColor:a.binding,color:a.trim}}/>{labels.styles[key]}</>}/>}
+          onPick={style=>update({style})} render={key=><><span className={'style-sample '+key} style={{backgroundColor:a.binding,color:trimColour(a)}}/>{labels.styles[key]}</>}/>}
         <span>Символ</span>
         <Choices kind="symbols" label="Символ" values={symbolOptions} value={a.symbol} caption={key=>Object.hasOwn(symbols,key)?symbols[key]:key}
           onPick={symbol=>update({symbol})} render={key=>key?<Stamp symbol={key}/>:'Нет'}/>
