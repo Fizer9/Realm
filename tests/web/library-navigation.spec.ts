@@ -46,6 +46,13 @@ test('лист возвращается наверх при смене стра�
   await space(page,'hall').click();await space(page,'library').click()
   await expect(page.locator('.reader')).toBeVisible()
   expect(await sheet.evaluate(el=>el.scrollTop)).toBe(kept)
+  await page.getByRole('button',{name:'Вернуться к шкафу'}).click()
+  const book=page.getByRole('button',{name:'Орбиты',exact:true})
+  await expect(book).toBeFocused()
+  await expect(book).toBeInViewport()
+  await book.press('Enter')
+  await expect(title).toHaveValue('Орбита вторая')
+  await expect.poll(()=>sheet.evaluate(el=>el.scrollTop)).toBe(kept)
 })
 
 test('Escape в библиотеке закрывает вложенное и уходит в Обитель вторым нажатием',async({page})=>{

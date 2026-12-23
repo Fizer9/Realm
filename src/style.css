@@ -37,15 +37,9 @@ button:disabled { cursor: default; opacity: .45 }
 .companion-space h2 {font:26px Georgia,serif;margin:0}
 .companion-space p {color:var(--muted)}
 .workspace-body { overflow: auto; flex: 1; padding: clamp(16px,3.6vw,42px) }
-.book-page, .study { max-width: 860px; margin: 0 auto }
+.study { max-width: 860px; margin: 0 auto }
 .study h3 { margin: 1px 0; font: 27px Georgia,serif }
 .study-mark { font: 34px Georgia,serif; color: #ddae7e }
-.toolbar { background: #382a34; padding: 6px; display: flex; gap: 4px; flex-wrap: wrap; border: 1px solid #816158; border-radius: 5px 5px 0 0 }
-.toolbar button { min-width: 30px; padding: 3px 6px; font: 15px Georgia,serif }
-.toolbar button:nth-child(2) {font-weight: bold}
-.toolbar button:nth-child(3) {font-style: italic}
-.toolbar button:nth-child(4) {text-decoration: underline}
-.toolbar button:nth-child(5) {text-decoration: line-through}
 .ProseMirror,.preview-page { background: #eddfc5; color: #332831; min-height: 170px; padding: 16px 22px; font: 16px/1.6 Georgia,serif; overflow-wrap: anywhere; border-radius: 0 0 5px 5px }
 .ProseMirror > :first-child,.preview-page > :first-child { margin-top: 0 }
 .ProseMirror a { color: #684677; text-decoration: underline }

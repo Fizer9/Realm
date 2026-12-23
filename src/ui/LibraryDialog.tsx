@@ -110,13 +110,14 @@ export function ObjectDialog({data,dialog,stats,commit,close}:{data:Catalog;dial
 
 
 type MenuProps={
+  summary:ReactNode
   subject:{kind:Kind;item:Item};label:string;anchor:DialogAnchor
   close:()=>void;open:()=>void;addShelf:()=>void;discard:()=>void
   edit:(mode?:DialogState['mode'])=>void
 }
-export function ObjectMenu({subject:menu,label,anchor,close,open,addShelf,discard,edit}:MenuProps){
+export function ObjectMenu({subject:menu,summary,label,anchor,close,open,addShelf,discard,edit}:MenuProps){
   const bookMenu=menu.item.place.appearance?.form
-  return <LibraryDialog title={label} anchor={anchor} onClose={close}><div className="object-menu">
+  return <LibraryDialog title={label} anchor={anchor} onClose={close}>{summary}<div className="object-menu">
       {menu.kind==='book'&&<button onClick={open}>Открыть</button>}
       <div className="menu-group">
       {menu.kind==='case'&&<button onClick={addShelf}>Добавить полку</button>}

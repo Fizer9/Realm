@@ -6,7 +6,18 @@
 
 See the [shelf](book-appearance/shelf.png), [desktop editor](book-appearance/desktop.png), [phone controls](book-appearance/phone-detail.png) and [paragraph spacing](book-appearance/paragraphs.png). These captures use sample books in the browser build. The shelf keeps the existing bottom-to-top reading direction so wrapped titles read from the left column to the right. Volume numbers sit above the lower band.
 
-Checked items below indicate implemented changes. The [browser checks](../tests/web/book-design.spec.ts) cover the editor, saved text, touch sizing, series appearance and a simulated Windows write failure. A native WebView2 review at multiple display scales and a complete contrast audit of custom colours remain open. P2 and P3 are still proposals.
+Checked items below indicate implemented changes. The [browser checks](../tests/web/book-design.spec.ts) cover the editor, saved text, touch sizing, series appearance and a simulated Windows write failure. A native WebView2 review at multiple display scales and a complete contrast audit of custom colours remain open.
+
+## Implemented in P2.1–P2.8
+
+- **P2.1 · Page and typography.** [Day](book-appearance/reader-day.png) and [night](book-appearance/reader-night.png) use the same page layout. The reader adjusts low-contrast ink on screen and preserves the chosen colour in Markdown. A single Enter keeps the compact paragraph gap.
+- **P2.2 · Reading settings.** Open the page actions menu and select «Вид страницы». The [live sample](book-appearance/reader-settings.png) shows type size, leading and paper colour. A scaled outline shows the maximum page width. Settings apply immediately on this device. «Сбросить настройки» restores 18 px text, 1.7 line spacing, 820 px width and daytime paper.
+- **P2.3 · Formatting.** The arrow at the end of the toolbar folds or expands it. Writing mode starts with the toolbar folded. On a [phone](book-appearance/reader-phone.png), «Ещё» opens the remaining commands. Mouse users can format a selection from the floating menu. Touch users keep the system selection controls and the page toolbar.
+- **P2.4 · Contents.** «Содержание» shows the customised cover, numbered sections, indented entries and links. The active title expands. Leaving writing mode restores the previous contents panel setting.
+- **P2.5 · Shelf information.** Hover over a spine or focus it with the keyboard to see the [cover and details](book-appearance/library-card.png). A long press, right click or Shift + F10 opens the [same summary with actions](book-appearance/library-menu.png). A collection shows totals for all its volumes. Escape dismisses the card.
+- **P2.6 · Search and recent reading.** [Search results](book-appearance/library-search.png) show the saved binding, result type and location. Use Ctrl + K or Cmd + K to start, arrows to move and Enter to open. Home and End jump to the first and last results while a result has focus. The hall and search share the most recent page. Removing it hides the shortcut until you open a page again.
+- **P2.7 · Interaction states.** A two-tone outline marks keyboard focus and the book you just closed. Reopening a book from the shelf restores the page and scroll position for the current session. Selecting a specific page in search takes precedence. A dashed space shows where a book will land. A barred circle marks an invalid location. Escape cancels the drag.
+- **P2.8 · Regression checks.** The [reader](../tests/web/reader.spec.ts), [layout](../tests/web/library-layout.spec.ts), [navigation](../tests/web/library-navigation.spec.ts), [touch](../tests/web/mobile.spec.ts) and [recent reading](../tests/web/recovery.spec.ts) tests cover small windows, keyboard access, reduced motion, long presses, drag cancellation and reopening saved pages. The [Windows smoke test](../tests/native/experience-client.js) passed in WebView2 with an isolated profile. It checked the shelf and menu, volume covers and paths in search, recent reading, moving a set and reading the same volume after restart. It uses synthetic pointer input. Display scaling and screen reader review remain separate checks.
 
 ## Delivery order
 
@@ -123,14 +134,15 @@ Enter should still start a paragraph, Shift+Enter should still insert a line bre
 
 ### P2 · Reading, writing and finding a book
 
-- [ ] **Paper.** Balance the page margins, gutter shadow and ink in day and night modes. Check the caret, selection, placeholder, links, custom ink and highlights on both backgrounds. Preserve authored colours in the document.
-- [ ] **Type hierarchy.** Align the page title, toolbar and body. Give headings, lists, quotes, dividers and images consistent spacing. Check long headings, consecutive lists and images wider than the page at maximum text size.
-- [ ] **Reading settings.** Replace the [single sample](../src/ui/ReadingSettings.tsx) with a heading and two paragraphs. Preview line spacing and text size directly. Indicate page width with a scaled page outline when the dialog is too narrow to show the difference. Keep these preferences separate from book designs.
-- [ ] **Formatting tools.** Make active formatting, undo availability and current ink and highlight colours visible. Keep the selection menu clear of the selected words and the phone keyboard. Test the same action in both toolbars.
-- [ ] **Contents.** Use the book cover as an anchor. Make the current page easy to find, keep nested entries legible and separate related entries from the contents. Test an empty book, deep nesting and long page titles.
-- [ ] **Shelf information.** Put the full title first in the [shelf card](../src/ui/ShelfSpace.tsx), followed by description and quieter statistics. Keep the card inside the window. Make the same identifying information available through the touch menu.
-- [ ] **Search and recent reading.** Try a small binding mark beside the book name in [search results](../src/ui/LibrarySearch.tsx) and recent entries. Check that same-title books remain distinguishable by shelf and collection, even without colour.
-- [ ] **Interaction states.** Review hover, keyboard focus, opening, dragging, valid and invalid drop locations, cancellation and return to shelf. Maintain a visible outline against every cabinet and a stationary cue with reduced motion enabled.
+- [x] **Paper.** Balance the page margins, gutter shadow and ink in day and night modes. Check the caret, selection, placeholder, links, custom ink and highlights on both backgrounds. Preserve authored colours in the document.
+- [x] **Type hierarchy.** Align the page title, toolbar and body. Give headings, lists, quotes, dividers and images consistent spacing. Check long headings, consecutive lists and images wider than the page at maximum text size.
+- [x] **Reading settings.** Replace the [single sample](../src/ui/ReadingSettings.tsx) with a heading and two paragraphs. Preview line spacing and text size directly. Indicate page width with a scaled page outline when the dialog is too narrow to show the difference. Keep these preferences separate from book designs.
+- [x] **Formatting tools.** Make active formatting, undo availability and current ink and highlight colours visible. Keep the selection menu clear of the selected words and the phone keyboard. Test the same action in both toolbars.
+- [x] **Contents.** Use the book cover as an anchor. Make the current page easy to find, keep nested entries legible and separate related entries from the contents. Test an empty book, deep nesting and long page titles.
+- [x] **Shelf information.** Put the full title first in the [shelf card](../src/ui/ShelfSpace.tsx), followed by description and quieter statistics. Keep the card inside the window. Make the same identifying information available through the touch menu.
+- [x] **Search and recent reading.** Show the saved binding beside the book name in [search results](../src/ui/LibrarySearch.tsx) and recent entries. Check that same-title books remain distinguishable by shelf and collection, even without colour.
+- [x] **Interaction states.** Review hover, keyboard focus, opening, dragging, valid and invalid drop locations, cancellation and return to shelf. Maintain a visible outline against every cabinet and a stationary cue with reduced motion enabled.
+- [x] **Accessibility and regression tests.** Verify keyboard and touch access to the same book details, search with identical titles, visible focus and recovery after cancelling a move. Check 390 px phone layouts and 540 px tall windows.
 
 ### P3 · Further customisation to prototype
 

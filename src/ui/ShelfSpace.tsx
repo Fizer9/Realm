@@ -1,8 +1,10 @@
 import {useEffect,useImperativeHandle,useLayoutEffect,useRef,useState,type Ref} from 'react'
 import {createPortal} from 'react-dom'
+import {BookSummary,type bookSummary} from './BookSummary'
+import {escapeLayers,useEscape} from '../navigation/useSpaces'
 
-export const spineAction='Щёлкните, чтобы открыть · потяните, чтобы переставить'
-type SpineHint={anchor:HTMLButtonElement;title:string;description:string;details:string[]}
+export const spineAction='Enter — открыть · Shift + F10 — действия'
+type SpineHint={anchor:HTMLButtonElement;info:ReturnType<typeof bookSummary>}
 export type SpineHints={pointer:(hint:SpineHint|null)=>void;focus:(hint:SpineHint|null)=>void}
 
 export function SpineCard({ref,hidden}:{ref:Ref<SpineHints>;hidden:boolean}){
@@ -10,6 +12,12 @@ export function SpineCard({ref,hidden}:{ref:Ref<SpineHints>;hidden:boolean}){
   const [focus,setFocus]=useState<SpineHint|null>(null)
   const card=useRef<HTMLDivElement>(null)
   const hint=hidden?null:pointer??focus
+  useLayoutEffect(()=>{if(hidden){setPointer(null);setFocus(null)}},[hidden])
+  useEscape('library',()=>{
+    if(!hint)return
+    setPointer(null);setFocus(null)
+    return true
+  },escapeLayers.view)
   useImperativeHandle(ref,()=>({pointer:setPointer,focus(next){if(next)setPointer(null);setFocus(next)}}),[])
   useLayoutEffect(()=>{
     const node=card.current
@@ -24,7 +32,10 @@ export function SpineCard({ref,hidden}:{ref:Ref<SpineHints>;hidden:boolean}){
       const gutter=8
       const left=spine.left+(spine.width-width)/2
       const above=shelf.top-height-gutter
-      const top=above>=gutter?above:shelf.bottom+gutter
+      const below=shelf.bottom+gutter
+      const roomBelow=document.documentElement.clientHeight-shelf.bottom
+      const preferAbove=above>=gutter||(roomBelow<height+2*gutter&&shelf.top>roomBelow)
+      const top=preferAbove?above:below
       node.style.left=Math.max(gutter,Math.min(left,document.documentElement.clientWidth-width-gutter))+'px'
       node.style.top=Math.max(gutter,Math.min(top,document.documentElement.clientHeight-height-gutter))+'px'
     }
@@ -34,10 +45,8 @@ export function SpineCard({ref,hidden}:{ref:Ref<SpineHints>;hidden:boolean}){
     return ()=>{document.removeEventListener('scroll',position,true);window.removeEventListener('resize',position)}
   },[hint])
   return hint&&createPortal(<div className="spine-card" ref={card} aria-hidden="true">
-    <strong>{hint.title}</strong>
-    {hint.description&&<div>{hint.description}</div>}
-    <div>{hint.details.join(' · ')}</div>
-    <div>{spineAction}</div>
+    <BookSummary info={hint.info} showTitle/>
+    <div className="spine-action">{pointer?'Щёлкните, чтобы открыть · потяните, чтобы переставить':spineAction}</div>
   </div>,document.body)
 }
 

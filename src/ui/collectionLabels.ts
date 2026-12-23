@@ -14,10 +14,14 @@ export function shelfLabel(shelf:Item,shelves:Item[]){
   return shelf.title||'Полка '+(ordered(shelves,shelf.place.parent).findIndex(s=>s.id===shelf.id)+1)
 }
 
-export function locationOf(data:Catalog,item:Item){
+export function bookContext(data:Catalog,item:Item){
   const {group,shelf,cabinet}=bookLocation(data,item)
-  if(!shelf)return 'Полка недоступна'
-  return [cabinet?.title,shelfLabel(shelf,data.shelves),group?.title].filter(Boolean).join(' / ')
+  const path=shelf?[cabinet?.title,shelfLabel(shelf,data.shelves),group?.title].filter(Boolean).join(' / '):'Полка недоступна'
+  return {path,series:group?.place.appearance}
+}
+
+export function locationOf(data:Catalog,item:Item){
+  return bookContext(data,item).path
 }
 
 const page={

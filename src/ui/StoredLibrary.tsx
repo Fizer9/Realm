@@ -2,8 +2,8 @@ import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef
 import {usePageDraft} from './usePageDraft'
 import {VersionHistory} from './VersionHistory'
 import './living-library.css'
-import './binding.css'
 import './book-design.css'
+import './reader.css'
 import {useLibraryHistory} from '../navigation/useLibraryHistory'
 import {CollectionRoom} from './CollectionRoom'
 import {LibraryDialog} from './LibraryDialog'
@@ -39,7 +39,14 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
     previousLocation.current={book,groupId}
     if(!active||book||link)return
     const id=previous.book||previous.groupId
-    if(id&&id!==groupId)document.querySelector<HTMLElement>('[data-id="'+CSS.escape(id)+'"]')?.focus({preventScroll:true})
+    if(!id||id===groupId)return
+    const trigger=document.querySelector<HTMLElement>('.room-view [data-id="'+CSS.escape(id)+'"]')
+    if(!trigger)return
+    trigger.focus({preventScroll:true})
+    trigger.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
+    trigger.dataset.returned=''
+    const timer=window.setTimeout(()=>delete trigger.dataset.returned,750)
+    return ()=>{clearTimeout(timer);delete trigger.dataset.returned}
   },[active,book,groupId,link])
   const [remove,setRemove]=useState<Item|null>(null)
   const [undo,setUndo]=useState<{kind:'book'|'page';id:string;title:string}|null>(null)
@@ -47,19 +54,31 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
   const reading=useReadingSettings()
   const [focusMode,setFocusMode]=useState(false)
   const [narrow,setNarrow]=useState(narrowReader.matches)
-  const [toc,setToc]=useState(!narrowReader.matches),[trash,setTrash]=useState(false),[tools,setTools]=useState(false)
+  const [contentsOpen,setContentsOpen]=useState({reading:!narrowReader.matches,focus:false})
+  const tocMode=focusMode?'focus':'reading'
+  const toc=contentsOpen[tocMode]
+  function setToc(open:boolean){setContentsOpen(previous=>({...previous,[tocMode]:open}))}
+  const [trash,setTrash]=useState(false),[tools,setTools]=useState(false)
   const tocToggle=useRef<HTMLButtonElement>(null)
   const draft=usePageDraft(active,report,setError)
   const {drafts,sheet,note,entry,title,raw,switchEditor,display,leave,copyDraft,copied,fallback}=draft
   const {session,setSession,syncing,setSyncing,syncError,linkLabel,synchronize,changed}=
     useLibrarySync({active,link,busy,drafts,prepareRefresh})
   useEffect(()=>{
-    const resize=()=>{setNarrow(narrowReader.matches);setToc(!narrowReader.matches)}
+    const resize=()=>{setNarrow(narrowReader.matches);setContentsOpen({reading:!narrowReader.matches,focus:false})}
     narrowReader.addEventListener('change',resize)
     return ()=>narrowReader.removeEventListener('change',resize)
   },[])
-  // Another page or entry starts from the top; switching spaces keeps the position.
-  useLayoutEffect(()=>{sheet.current?.scrollTo({top:0})},[entry?.meta.id,book])
+  // Keep a place only when leaving for the shelf. Explicit page choices take precedence.
+  const places=useRef(new Map<string,{page:string;top:number}>())
+  useLayoutEffect(()=>{
+    const place=places.current.get(book)
+    sheet.current?.scrollTo({top:place&&place.page===entry?.meta.id?place.top:0})
+    places.current.delete(book)
+  },[entry?.meta.id,book])
+  function openFromShelf(id:string,page?:string,fresh?:boolean){
+    return reload(id,page??places.current.get(id)?.page,fresh)
+  }
   useImperativeHandle(ref,()=>({
     async prepareUpdate(){
       if(busy||syncing)throw Error('Дождитесь завершения работы с библиотекой и повторите попытку.')
@@ -88,6 +107,9 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
     const at=++navigation.current
     const {book:selected,group,entry:opened}=await library.readBook(await refresh(),preferredBook,pageId)
     if(at!==navigation.current)return
+    if(!selected&&book&&entry&&sheet.current){
+      places.current.set(book,{page:entry.meta.id,top:sheet.current.scrollTop})
+    }
     setTools(false)
     if(!selected)setFocusMode(false)
     focusNew.current=fresh
@@ -141,7 +163,8 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
   const pages=catalog?pagesOf(catalog,book):[]
   const thematic=selected?.place.appearance?.form==='grimoire'
   const labels=pageLabels(selected)
-  const showToc=toc&&(selected?.place.appearance?.form!=='scroll'||pages.length>1)
+  const hasContents=selected?.place.appearance?.form!=='scroll'||pages.length>1
+  const showToc=toc&&hasContents
   function newPage(){setName('');setSection('');setAction('newPage')}
   function service(task:()=>Promise<void>){setTools(false);void work(task)}
   function back(){void work(async()=>{await reload();if(desktop())await status()})}
@@ -196,15 +219,15 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
         await reload(book,copy.id);setError('')}catch(e){setError(problem(e))}
     }}>Сохранить черновик отдельной страницей</button>}</div>}
     {!link&&(syncError||linkLabel==='Конфликт')&&<button className="sync-warning" disabled={syncing} onClick={openLink}>Астральная связь · {syncError||'Конфликт версий'}</button>}
-    {catalog&&<div className="room-view" hidden={!!book||link}><CollectionRoom groupId={groupId} setGroupId={setGroupId} removeBook={item=>{setError('');setRemove(item)}} data={catalog} refresh={refresh} open={reload} active={active&&!book&&!link} onLink={openLink} linkLabel={syncing?'Синхронизация…':linkLabel} onTrash={()=>setTrash(true)} onError={setError}/></div>}
+    {catalog&&<div className="room-view" hidden={!!book||link}><CollectionRoom groupId={groupId} setGroupId={setGroupId} removeBook={item=>{setError('');setRemove(item)}} data={catalog} refresh={refresh} open={openFromShelf} active={active&&!book&&!link} onLink={openLink} linkLabel={syncing?'Синхронизация…':linkLabel} onTrash={()=>setTrash(true)} onError={setError}/></div>}
     {link?<div className="connection-view"><button disabled={syncing} onClick={closeLink}>← Вернуться в библиотеку</button>
       <AstralLink historyLabel={labels.history} titles={new Map([...(catalog?.pages??[]),...(catalog?.books??[]),...(catalog?.shelves??[]),...(catalog?.cases??[])].map(i=>[i.id,i.title]))} page={entry?.meta.id} changed={changed} synchronize={synchronize} restore={restore} session={session} setSession={setSession} busy={syncing} setWorking={setSyncing}/></div>:
     selected&&<div className="reader" style={reading.style} data-night={reading.settings.night} data-focus-mode={focusMode} data-form={selected.place.appearance?.form}><header className="reader-nav">
       <button title="Вернуться к шкафу" aria-label={selected.place.appearance?.form==='volume'?'Вернуться к собранию':'Вернуться к шкафу'} disabled={busy} onClick={back}><Icon name="back"/></button>
       {focusMode?<button className="end-focus" onClick={()=>setFocusMode(false)}>Выйти</button>:<h3 title={selected.title}>{selected.title}</h3>}<small role="status" title={note.text} data-tone={note.tone||undefined}>{note.tone&&<i className="status-dot" aria-hidden="true"/>}{note.tone==='saved'&&<span aria-hidden="true">✓ </span>}{narrow&&note.tone==='saved'?'Сохранено':note.text}</small>
-      <button ref={tocToggle} aria-label="Содержание" title="Содержание" aria-pressed={showToc} onClick={()=>setToc(!toc)}><Icon name="contents"/></button>
+      {hasContents&&<button ref={tocToggle} aria-label="Содержание" title="Содержание" aria-pressed={showToc} onClick={()=>setToc(!toc)}><Icon name="contents"/></button>}
       <button title={labels.actions} aria-label={labels.actions} onClick={()=>setTools(true)}><Icon name="more"/></button></header>
-      <BookReader selected={selected} series={catalog?bookLocation(catalog,selected).group?.place.appearance:undefined} pages={pages} draft={draft} busy={busy} showToc={showToc}
+      <BookReader selected={selected} series={catalog?bookLocation(catalog,selected).group?.place.appearance:undefined} pages={pages} draft={draft} busy={busy} showToc={showToc} focusMode={focusMode}
         open={id=>void work(()=>reload(book,id))} create={newPage} links={()=>setAction('links')}
         onPaperClick={()=>{if(narrow&&toc)setToc(false)}}/>
     </div>}
@@ -212,7 +235,7 @@ export function StoredLibrary({active,ref,target,consumed,report}:{active:boolea
     {action==='reading'&&<ReadingSettings reading={reading} close={()=>setAction('')}/>}
     {tools&&<LibraryDialog title={labels.actions} onClose={()=>setTools(false)}><div className="object-menu">
       <div className="page-context"><small>Книга · {selected?.title}</small><strong>{title}</strong><small>{note.tone==='saved'?'Сохранено на устройстве':note.text} · {syncing?'Синхронизация…':linkLabel}</small></div>
-      <button onClick={()=>{setTools(false);setFocusMode(!focusMode);setToc(focusMode&&!narrow)}}>{focusMode?'Выйти из режима письма':'Режим письма'}</button>
+      <button onClick={()=>{setTools(false);setFocusMode(!focusMode)}}>{focusMode?'Выйти из режима письма':'Режим письма'}</button>
       <button onClick={()=>{setTools(false);setAction('reading')}}>Вид страницы <Icon name="type"/></button>
       {entry&&!showToc&&<button onClick={()=>{setTools(false);newPage()}}>{labels.create}</button>}
       {entry&&<>

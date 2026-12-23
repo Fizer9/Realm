@@ -30,7 +30,7 @@ const catalog:Catalog={
   pages:[{id:'p1',grimoireId:'wide',title:'Длинная страница экспедиции',revision:1,updatedAt:'2026-01-01',words:4}],
 }
 
-async function openGallery(page:Page){
+async function openGallery(page:Page,data:Catalog=catalog){
   await page.addInitScript(data=>{
     Object.assign(window,{__TAURI_INTERNALS__:{metadata:{currentWindow:{label:'main'}},transformCallback:()=>1,unregisterCallback:()=>{},invoke:async(cmd:string,p:{op:string})=>{
       if(cmd==='plugin:event|listen')return 1
@@ -38,11 +38,91 @@ async function openGallery(page:Page){
       if(p?.op==='open')return {meta:data.pages[0],body:'Заметки о северном леднике.',etag:'p1',words:4}
       return {bound:false,conflicts:[]}
     }}})
-  },catalog)
+  },data)
   await page.goto('/')
   await page.locator('[data-space-link=library]').click()
   await expect(page.locator('.bookcase')).toHaveCount(catalog.cases.length)
 }
+
+test('подсказка и меню показывают один переплёт, описание и число записей',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.setViewportSize({width:720,height:540})
+  const sample=structuredClone(catalog),book=sample.books[0]
+  const description='Полевые наблюдения, зарисовки и карты полярной экспедиции.'
+  Object.assign(book.place.appearance!,{description,binding:'#68333a',style:'filigree'})
+  await openGallery(page,sample)
+  const spine=page.locator('[data-id=wide]'),card=page.locator('.spine-card')
+  await spine.hover()
+  await expect(card.locator('strong')).toHaveText(book.title)
+  await expect(card.locator('p')).toHaveText(description)
+  await expect(card.locator('small')).toHaveText('Записей: 1 · Слов: 4')
+  const cover='.binding.cover.grimoire.filigree'
+  await expect(card.locator(cover)).toHaveCSS('--leather','#68333a')
+  await expect(spine.locator('.binding')).toHaveCSS('translate','none')
+  await expect(card).toHaveCSS('animation-name','none')
+  await page.keyboard.press('Escape')
+  await expect(card).toHaveCount(0)
+  await page.mouse.move(2,2)
+  await page.getByRole('button',{name:'Действия: Кабинет натуралиста'}).focus()
+  await page.keyboard.press('Tab')
+  await expect(spine).toBeFocused()
+  await expect(spine).toHaveCSS('outline-style','solid')
+  await expect(card).toBeVisible()
+  for(const width of [720,390]){
+    await page.setViewportSize({width,height:540})
+    await expect.poll(()=>card.evaluate(el=>{
+      const b=el.getBoundingClientRect()
+      return b.x>=7&&b.right<=innerWidth-7&&b.y>=7&&b.bottom<=innerHeight-7&&el.scrollHeight<=el.clientHeight
+    })).toBe(true)
+    if(process.env.REALM_CAPTURE_DISCOVERY&&width===720)await page.screenshot({path:'.tools/library-card.png'})
+  }
+  await spine.press('Shift+F10')
+  const menu=page.getByRole('dialog',{name:book.title})
+  await expect(menu.locator(cover)).toHaveCSS('--leather','#68333a')
+  await expect(menu.locator('p')).toHaveText(description)
+  await expect(menu.locator('small')).toHaveText('Записей: 1 · Слов: 4')
+  await expect(menu.getByRole('button',{name:'Открыть'})).toBeFocused()
+  await expect(menu.getByRole('button',{name:'Удалить книгу…'})).toBeInViewport()
+  if(process.env.REALM_CAPTURE_DISCOVERY)await page.screenshot({path:'.tools/library-menu.png'})
+})
+
+test('поиск отличает одноимённые тома и записи без помощи цвета',async({page})=>{
+  await page.setViewportSize({width:390,height:844})
+  const sample=structuredClone(catalog)
+  sample.books.push(item('atlas','Путевые заметки','s20','4',{appearance:{...appearance,form:'volumes'}}),
+    item('vol','Экспедиция','atlas','5',{appearance:{...appearance,form:'volume'},volumeNumber:2}),
+    item('other','Экспедиция','s41','7',{appearance}))
+  sample.pages.push({...sample.pages[0],id:'b',grimoireId:'vol',title:'Экспедиция в Арктику',words:39})
+  await openGallery(page,sample)
+  const set=page.locator('[data-id=atlas]')
+  await set.hover()
+  await expect(page.locator('.spine-card')).toContainText('Томов: 1')
+  await expect(page.locator('.spine-card')).toContainText('Страниц: 1 · Слов: 39')
+  await page.mouse.move(0,0)
+  const search=page.getByLabel('Поиск по библиотеке')
+  await search.fill('экспедиция')
+  const results=page.locator('.search-results'),rows=results.locator('button[data-result]')
+  await expect(rows).toHaveCount(17)
+  await search.press('ArrowDown')
+  await expect(rows.first()).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(rows.last()).toBeFocused()
+  await expect(rows.last()).toContainText('Кабинет трав / Полка 1')
+  await page.keyboard.press('ArrowUp')
+  const entry=rows.nth(15),volume=rows.nth(14)
+  await expect(entry).toBeFocused()
+  await expect(entry.locator('mark')).toHaveText('Экспедиция')
+  await expect(entry.locator('.result-kind')).toHaveText('Страница')
+  await expect(volume.locator('.result-kind')).toHaveText('Том 2')
+  await expect(volume.locator('.cover.series')).toBeVisible()
+  await expect(volume).toContainText('Небесная обсерватория / Карты неба / Путевые заметки')
+  expect(await results.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.getBoundingClientRect().right<=innerWidth)).toBe(true)
+  if(process.env.REALM_CAPTURE_DISCOVERY)await page.screenshot({path:'.tools/library-search.png',animations:'disabled'})
+  await page.keyboard.press('Home')
+  await expect(rows.first()).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(search).toBeFocused()
+})
 
 test('поиск и значки в одном ряду, создание шкафа под последним рядом',async({page})=>{
   await openGallery(page)

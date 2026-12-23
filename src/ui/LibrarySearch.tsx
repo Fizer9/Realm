@@ -1,9 +1,27 @@
-import {useEffect,useMemo,useRef,useState} from 'react'
+import {useEffect,useMemo,useReducer,useRef,useState} from 'react'
 import type {Catalog,Meta} from '../domain/catalog'
 import {setPreference} from '../system/preferences'
 import {recentReading} from './RecentReading'
 import {escapeLayers,useEscape} from '../navigation/useSpaces'
-import {locationOf,pageLabels,forms} from './collectionLabels'
+import {bookContext,pageLabels} from './collectionLabels'
+import {bookKind} from './BookSummary'
+import {BookBinding} from './Binding'
+import type {Item} from '../domain/collection'
+
+type Result=ReturnType<typeof bookContext>&{book:Item;page?:Meta}
+function ResultLabel({result,highlight,resume=false}:{result:Result;highlight?:RegExp;resume?:boolean}){
+  const {book,page,path,series}=result
+  const title=page?.title??book.title
+  const detail=page&&title!==book.title?book.title+' · '+path:path
+  return <>
+    <BookBinding book={book} series={series} cover/>
+    <span className="result-label">
+      <span className="result-kind">{resume?'Продолжить':page?pageLabels(book).kind:bookKind(book)}</span>
+      <strong>{highlight?title.split(highlight).map((part,index)=>index%2?<mark key={index}>{part}</mark>:part):title}</strong>
+      <small>{detail}</small>
+    </span>
+  </>
+}
 
 type Props={data:Catalog;active:boolean;select:(book:string,page?:string)=>Promise<void>}
 export function LibrarySearch({data,active,select}:Props){
@@ -17,7 +35,7 @@ export function LibrarySearch({data,active,select}:Props){
     void select(book,page)
   }
   const q=query.trim()
-  const highlight=new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`,'iu')
+  const highlight=useMemo(()=>q?new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`,'iu'):undefined,[q])
   const searchOpen=hints&&active&&(!!q||!!data.books.length)
   const matches=useMemo(()=>{
     if(!searchOpen)return []
@@ -29,16 +47,17 @@ export function LibrarySearch({data,active,select}:Props){
     }
     return data.books.flatMap(b=>{
       const pages=byBook.get(b.id)??[]
-      const path=locationOf(data,b)
-      const rows=[{book:b.id,id:b.id,title:b.title,detail:path,kind:forms[b.place.appearance?.form??'book']}]
-      if(q)for(const p of pages){
-        if(pages.length===1&&p.title===b.title)continue
-        rows.push({book:b.id,id:p.id,title:p.title,detail:b.title+' · '+path,kind:pageLabels(b).kind})
+      const base={book:b,...bookContext(data,b)}
+      const rows:Result[]=[]
+      if(!highlight||highlight.test(b.title))rows.push(base)
+      if(highlight)for(const page of pages){
+        if(pages.length===1&&page.title===b.title)continue
+        if(highlight.test(page.title))rows.push({...base,page})
       }
-      return rows.filter(p=>!q||highlight.test(p.title))
+      return rows
     })
-  },[searchOpen,data,q])
-  const recent=searchOpen&&!q?recentReading(data)?.page:undefined
+  },[searchOpen,data,highlight])
+  const recent=searchOpen&&!q?recentReading(data):undefined
   useEffect(()=>{
     if(!active)return
     function shortcut(e:KeyboardEvent){
@@ -51,7 +70,7 @@ export function LibrarySearch({data,active,select}:Props){
     document.addEventListener('keydown',shortcut)
     return ()=>document.removeEventListener('keydown',shortcut)
   },[active])
-  const [forgotten,setForgotten]=useState('')
+  const [,refreshRecent]=useReducer(n=>n+1,0)
   function searchKeys(e:React.KeyboardEvent<HTMLDivElement>){
     if(e.nativeEvent.isComposing)return
     if(!searchOpen){if(e.key==='ArrowDown')setHints(true);return}
@@ -59,6 +78,10 @@ export function LibrarySearch({data,active,select}:Props){
     if(!rows.length)return
     const current=rows.indexOf(e.target as HTMLButtonElement)
     if(e.key==='Enter'&&e.target===searchInput.current){e.preventDefault();rows[0].click()}
+    if(current>=0&&(e.key==='Home'||e.key==='End')){
+      e.preventDefault()
+      rows[e.key==='Home'?0:rows.length-1].focus()
+    }
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){
       e.preventDefault()
       const next=current+(e.key==='ArrowDown'?1:-1)
@@ -81,13 +104,13 @@ export function LibrarySearch({data,active,select}:Props){
         {query&&<button className="clear-query" aria-label="Очистить поиск" onClick={()=>{setQuery('');searchInput.current?.focus()}}>×</button>}
         <p className="sr-only" role="status">{searchOpen?(matches.length?`Найдено: ${matches.length}`:'Совпадений нет'):''}</p>
         {searchOpen&&<div className="search-results">
-          {recent&&recent.id!==forgotten&&<div className="resume-row">
-            <button data-result onClick={()=>{open(recent!.grimoireId!,recent!.id)}}><span>Продолжить · {recent.title}</span></button>
-            <button aria-label="Убрать из недавних" onClick={()=>{setForgotten(recent!.id);setPreference('lastPage',null);searchInput.current?.focus()}}>×</button>
+          {recent&&<div className="resume-row">
+            <button data-result onClick={()=>open(recent.book.id,recent.page.id)}><ResultLabel result={recent} resume/></button>
+            <button aria-label="Убрать из недавних" onClick={()=>{setPreference('lastPage',null);refreshRecent();searchInput.current?.focus()}}>×</button>
           </div>}
           {!q&&<h4>Все книги</h4>}
-          {matches.length?matches.map(p=><button data-result key={p.id} onClick={()=>{open(p.book,p.id===p.book?undefined:p.id)}}>
-          <span>{q?p.title.split(highlight).map((part,index)=>index%2?<mark key={index}>{part}</mark>:part):p.title}<small>{p.detail}</small></span><small>{p.kind}</small>
-        </button>):<p aria-hidden="true">Совпадений нет</p>}</div>}
+          {matches.length?matches.map(result=><button data-result key={result.page?.id??result.book.id} onClick={()=>open(result.book.id,result.page?.id)}>
+            <ResultLabel result={result} highlight={highlight}/>
+          </button>):<p aria-hidden="true">Совпадений нет</p>}</div>}
       </div>
 }

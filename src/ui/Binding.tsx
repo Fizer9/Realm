@@ -1,28 +1,13 @@
+import './binding.css'
 import type {CSSProperties} from 'react'
 import {width,defaults,type Item,type Appearance} from '../domain/collection'
 import {forms,heights} from './collectionLabels'
 
-function luminance(hex:string){
-  const [red,green,blue]=[1,3,5].map(offset=>{
-    const srgb=parseInt(hex.slice(offset,offset+2),16)/255
-    return srgb<=0.04045?srgb/12.92:((srgb+0.055)/1.055)**2.4
-  })
-  return 0.2126*red+0.7152*green+0.0722*blue
-}
-
-const darkTitle='#2a2118', lightTitle='#fff3db'
-const darkTitleLuminance=luminance(darkTitle), lightTitleLuminance=luminance(lightTitle)
-function titleColor(binding:string){
-  const leather=luminance(binding)+0.05
-  const dark=leather/(darkTitleLuminance+0.05), light=(lightTitleLuminance+0.05)/leather
-  if(Math.max(dark,light)>=4.5)return dark>light?darkTitle:lightTitle
-  // The two palette colors leave a gap on midtones. Black and white cover that range.
-  return leather/0.05>=4.5?'#000000':'#ffffff'
-}
+import {luminance,contrastingInk} from './contrast'
 
 export function trimSuggestion(a:Appearance){
   const l=luminance(a.binding)+.05,t=luminance(a.trim)+.05
-  return Math.max(l,t)/Math.min(l,t)<2 ? titleColor(a.binding) : undefined
+  return Math.max(l,t)/Math.min(l,t)<2 ? contrastingInk(a.binding) : undefined
 }
 
 const marks:Record<string,string>={
@@ -47,7 +32,7 @@ export function Stamp({symbol,element}:{symbol?:string;element?:Appearance['elem
 
 type BindingProps={a:Appearance;title:string;words?:number;cover?:boolean;collection?:Appearance;number?:number}
 export function Binding({a,title,words=0,cover=false,collection,number}:BindingProps){
-  const ink=a.form==='scroll'?'#301e12':titleColor(a.binding)
+  const ink=a.form==='scroll'?'#301e12':contrastingInk(a.binding)
   const size=width(a,words)
   const css={'--leather':a.binding,'--trim':a.trim,'--title':ink,
     '--series':collection?.binding,'--series-trim':collection?.trim,
@@ -55,7 +40,7 @@ export function Binding({a,title,words=0,cover=false,collection,number}:BindingP
     '--spine-width':size+'px','--book-height':heights[a.height]+'px',
     '--grain-offset':((title.codePointAt(0)??0)*13+title.length*7)%94+'px'} as CSSProperties
   const compact=!cover && a.height==='pocket'
-  return <span aria-hidden="true" style={css} data-wide={size>=32} data-compact={compact} data-long={title.length>16}
+  return <span aria-hidden="true" style={css} data-wide={size>=32} data-compact={compact} data-long={cover&&(title.length>16||/\S{8}/u.test(title))}
     className={['binding',a.form,a.style,a.element,cover?'cover':'',collection?'series':''].join(' ')}>
     <span className="binding-edge"/>
     {cover && a.form!=='scroll' && (a.style==='filigree'||a.form==='grimoire') &&
