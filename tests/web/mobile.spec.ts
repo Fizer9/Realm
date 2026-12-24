@@ -115,14 +115,25 @@ test('долгое касание шкафа, полки и книги не вы
     page.locator('.shelf-name').first(),books.first()]){
     await touch('touchStart',target)
     await page.waitForTimeout(650)
+    await expect(target).toHaveCSS('-webkit-tap-highlight-color','rgba(0, 0, 0, 0)')
     await expect(page.locator('dialog[open]')).toHaveCount(0)
     await touch('touchEnd')
     await expect(page.locator('.drag-ghost')).toBeHidden()
     await expect(page.locator('dialog[open],.reader,.move-notice')).toHaveCount(0)
-    expect(await target.evaluate(el=>getComputedStyle(el).getPropertyValue('-webkit-tap-highlight-color'))).toBe('rgba(0, 0, 0, 0)')
   }
   await page.locator('.case-crown .item-more').tap()
   await expect(page.getByRole('button',{name:'Добавить полку'})).toBeVisible()
+})
+
+test('на телефоне полка, корешок и навигация остаются прозрачными при эмуляции наведения',async({page})=>{
+  const {books}=await touchLibrary(page)
+  // Some touch browsers also apply :hover. Check the final color after transitions.
+  for(const target of [page.locator('.shelf-name').first(),books.first(),page.locator('[data-space-link=hall]')]){
+    await target.hover()
+    await target.evaluate(async el=>{await Promise.all(el.getAnimations().map(animation=>animation.finished))})
+    await expect(target).toHaveCSS('background-color','rgba(0, 0, 0, 0)')
+    await expect(target).toHaveCSS('-webkit-tap-highlight-color','rgba(0, 0, 0, 0)')
+  }
 })
 
 test('удержание корешка, порядок книг, отмена и перенос между полками', async ({page})=>{

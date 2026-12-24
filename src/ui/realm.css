@@ -84,8 +84,10 @@
   background:transparent;color:var(--ink-dim);border:1px solid transparent;border-radius:12px
 }
 .dock .icon{width:24px;height:24px;transition:translate .18s}
-.dock button:enabled:hover{background:var(--hover);color:var(--ink);border-color:transparent}
-.app[data-paused=false] .dock button:hover .icon{translate:0 -2px}
+@media(hover:hover){
+  .dock button:enabled:hover{background:var(--hover);color:var(--ink);border-color:transparent}
+  .app[data-paused=false] .dock button:hover .icon{translate:0 -2px}
+}
 .dock button[aria-current=page]{color:var(--accent)}
 .app[data-space=library]{background:var(--bg)}
 .app:not([data-space=hall]) .dock{margin-bottom:calc(6px + env(safe-area-inset-bottom))}

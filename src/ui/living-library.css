@@ -46,7 +46,9 @@ nav.collection-tools>button svg{width:18px;height:18px}
   background:var(--surface-2);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)
 }
 .anchored-dialog .object-menu button,.search-results button{background:transparent;border-color:transparent}
-.anchored-dialog .object-menu button:enabled:hover,.search-results button:enabled:hover{background:var(--hover)}
+@media(hover:hover){
+  .anchored-dialog .object-menu button:enabled:hover,.search-results button:enabled:hover{background:var(--hover)}
+}
 .library-search{margin-right:auto;position:relative;min-width:0}
 .library-search label{
   display:flex;align-items:center;gap:2px;color:var(--brass-lit);margin:0;padding-left:12px;
@@ -289,7 +291,7 @@ nav.collection-tools>button svg{width:18px;height:18px}
   font:12px/16px Georgia,serif;letter-spacing:.035em;padding:0 15px;
   max-width:calc(100% - 70px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
-.stored-library .shelf-name{position:absolute;inset:0;width:100%;padding:0;background:transparent;border:0}
+.stored-library .shelf-board .shelf-name{position:absolute;inset:0;width:100%;padding:0;background:transparent;border:0}
 .stored-library .item-more,.stored-library .drag-grip{
   position:absolute;right:4px;top:50%;transform:translateY(-50%);
   width:28px;height:28px;display:grid;place-items:center;padding:0;
@@ -398,7 +400,6 @@ nav.collection-tools>button svg{width:18px;height:18px}
 @media(prefers-reduced-motion:reduce){.stored-library *{animation-duration:0s!important;transition-duration:0s!important}}
 
 
-.collection-room{-webkit-tap-highlight-color:transparent}
 .case-gallery,.volume-room,.collection-tools button,.empty-room{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .shelf-book,.drag-grip{touch-action:none;cursor:grab}.shelf-book:active,.drag-grip:active{cursor:grabbing}
 .drag-ghost{position:fixed;z-index:90;pointer-events:none;display:flex;filter:drop-shadow(4px 7px 4px #0009);transform:rotate(-4deg);color:#f4e6d2}

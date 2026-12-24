@@ -1,6 +1,7 @@
 * { box-sizing: border-box }
 :root {
   color-scheme:dark;
+  -webkit-tap-highlight-color:transparent;
   --ui:"Segoe UI",system-ui,sans-serif;
   --bg:#100e21; --surface-0:#141127; --surface-1:#1c1830; --surface-2:#262039;
   --panel:var(--surface-1); --surface:#38314e; --line:#594e70;
@@ -17,7 +18,9 @@ body { margin: 0 }
 button, select, input, textarea { font: inherit; color: inherit }
 button,select{cursor:pointer;background:var(--surface-1);border:1px solid var(--line);border-radius:11px;padding:8px 13px}
 button,select,input,textarea{transition:background-color .17s,border-color .17s,color .17s,box-shadow .17s}
-button:enabled:hover,select:hover{background-color:var(--surface);border-color:var(--brass)}
+@media(hover:hover){
+  button:enabled:hover,select:hover{background-color:var(--surface);border-color:var(--brass)}
+}
 input,textarea,select{accent-color:var(--brass-lit)}
 button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, [contenteditable]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 button[aria-pressed=true]{background:#514062;color:#ffebc7;border-color:#b49667}

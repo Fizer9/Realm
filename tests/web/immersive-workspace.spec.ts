@@ -33,6 +33,7 @@ test('названия полок, одинаковые подписи, сохр
   const boards=page.locator('.shelf-board')
   await expect(boards).toHaveCount(2);await expect(boards.locator('span')).toHaveCount(0)
   await boards.first().hover()
+  await expect(boards.first().locator('.shelf-name')).toHaveCSS('background-color','rgba(0, 0, 0, 0)')
   expect(await boards.first().evaluate(el=>getComputedStyle(el,'::before').content)).toBe('none')
   await expect(boards.first().locator('.shelf-name')).not.toHaveAttribute('title')
   const first=page.locator('.wood-shelf').first()

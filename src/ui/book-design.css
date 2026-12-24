@@ -54,7 +54,9 @@
   min-width:0;padding:0 2px;min-height:40px;border-radius:9px;
   border:1px solid transparent;background:transparent;color:var(--ink-dim);font-size:14px
 }
-.design-tabs button:hover{color:var(--ink);background:var(--surface-2)}
+@media(hover:hover){
+  .design-tabs button:hover{color:var(--ink);background:var(--surface-2)}
+}
 .design-tabs button[aria-selected=true]{
   color:var(--brass-lit);border-color:var(--brass);font-weight:600;
   background:linear-gradient(145deg,#57404a,#342c44);
@@ -146,7 +148,6 @@
   .design-fields .design-choices label,.design-caption button,.design-tabs button,.design-heading button{min-height:44px}
   .design-tabs{padding:3px;gap:1px}
   .design-tabs button{font-size:clamp(11px,3.3vw,14px)}
-  .design-tabs button,.binding-preview button{-webkit-tap-highlight-color:transparent}
   .design-fields .presets{grid-template-columns:repeat(2,1fr)}
   .design-fields .presets label{flex-direction:row;gap:10px}
   .presets .binding.cover{--cover-width:36px}

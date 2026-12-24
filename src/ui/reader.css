@@ -104,7 +104,9 @@
 .book-toc button:is(:focus-visible,[aria-current]) span:last-child{-webkit-line-clamp:unset}
 .book-toc li[data-parent=true] button{font-weight:600;color:var(--ink)}
 .book-toc li[data-child=true] button{font-size:13px}
-.book-toc button:hover{background:var(--hover)}
+@media(hover:hover){
+  .book-toc button:hover{background:var(--hover)}
+}
 .book-toc li button[aria-current=page]{
   background:linear-gradient(105deg,#dfb66f30,#dfb66f0c);color:var(--brass-lit);box-shadow:inset 3px 0 var(--brass);font-weight:600
 }
@@ -146,7 +148,9 @@
   background:transparent;color:var(--tool-ink);border-radius:6px;cursor:pointer
 }
 :is(.manuscript .toolbar,.selection-menu) .icon{width:18px;height:18px}
-:is(.manuscript .toolbar,.selection-menu) :is(button:enabled,.tool-icon):hover{background:var(--tool-wash);border-color:var(--paper-line)}
+@media(hover:hover){
+  :is(.manuscript .toolbar,.selection-menu) :is(button:enabled,.tool-icon):hover{background:var(--tool-wash);border-color:var(--paper-line)}
+}
 :is(.manuscript .toolbar,.selection-menu) button[aria-pressed=true]{
   background:var(--tool-wash);color:var(--tool-active);box-shadow:inset 0 -2px var(--rule,var(--brass));border-color:var(--paper-line)
 }
